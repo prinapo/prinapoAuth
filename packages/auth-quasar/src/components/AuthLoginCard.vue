@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { QBanner, QBtn, QCard, QForm, QInput, QSeparator } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
 import { authErrorMessage, useAuthI18n } from '../i18n'
 import { useAuthStore } from '../store'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { QBanner, QBtn, QCard, QForm, QImg, QInput, QSeparator } from 'quasar'
 import { computed, onMounted, ref } from 'vue'
 import type { PasskeyInfo, TotpEnrollment, TotpFactor } from '@prinapo/auth-core'
 import { authErrorMessage, useAuthI18n } from '../i18n'

@@ -1,6 +1,6 @@
 {
   "name": "@prinapo/auth-quasar",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Componenti Quasar di Prinapo Auth: login, recupero password, sicurezza account, TOTP e passkey",
   "type": "module",
   "license": "MIT",

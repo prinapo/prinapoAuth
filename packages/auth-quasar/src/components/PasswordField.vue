@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { QBtn, QInput } from 'quasar'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthI18n } from '../i18n'
 import { estimatePasswordStrength, passwordScoreLabelKey, type PasswordScore } from '../passwordStrength'
