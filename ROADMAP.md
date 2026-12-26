@@ -13,7 +13,8 @@
 
 ## 0.2.0 — Pilot e hardening (prossimo)
 
-- [ ] Pubblicare `0.1.0` su GitHub Packages (workflow release) e creare il primo changeset.
+- [x] Pubblicare `0.1.0` su GitHub Packages (workflow release, tag `v0.1.0`).
+- [ ] Creare il primo changeset per la prossima versione.
 - [ ] Test E2E della demo contro Directus 11 (Docker) e Supabase locale (Playwright).
 - [ ] Test di integrazione WebAuthn con autenticatore virtuale Chromium (login discoverable, registrazione, replay challenge).
 - [ ] Test di concorrenza refresh tra due schede sul browser.

@@ -4,7 +4,7 @@ Monorepo privato per l'autenticazione condivisa delle app Quasar: **una sola int
 
 Obiettivo: correggere una volta sola i problemi di sicurezza e UX dell'autenticazione e propagarli alle app tramite versione del pacchetto, senza riscrivere le pagine in ogni progetto.
 
-> Stato: **0.1.0 — fondamenta**. I pacchetti sono pubblicabili su GitHub Packages; le app esistenti non sono ancora migrate (vedi `ROADMAP.md`).
+> Stato: **0.1.0 — fondamenta**, pubblicata su GitHub Packages (privata). Le app esistenti non sono ancora migrate (vedi `ROADMAP.md`).
 
 ## Pacchetti
 
