@@ -8,12 +8,14 @@ import {
   type AuthUser,
 } from '@prinapo/auth-core'
 import type { AuthLocale } from './i18n'
+import type { PasswordPolicy } from './policy'
 
 export interface PrinapoAuthOptions {
   adapter: AuthAdapter
   locale?: AuthLocale
   messages?: Record<string, string>
   autoInit?: boolean
+  passwordPolicy?: Partial<PasswordPolicy>
 }
 
 let configuredOptions: PrinapoAuthOptions | null = null
@@ -41,6 +43,7 @@ export const useAuthStore = defineStore(STORE_ID, () => {
     isAuthenticated,
     user,
     loginWithPassword: controller.loginWithPassword,
+    register: controller.register,
     submitTotp: controller.submitTotp,
     cancelTotp: controller.cancelTotp,
     loginWithPasskey: controller.loginWithPasskey,

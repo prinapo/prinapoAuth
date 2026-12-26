@@ -39,6 +39,11 @@ export interface SupabaseAuthLike {
     email: string
     password: string
   }): Promise<SupabaseResponse<{ user?: SupabaseUserLike | null; session?: SupabaseSessionLike | null } | null>>
+  signUp(input: {
+    email: string
+    password: string
+    options?: { data?: Record<string, unknown> }
+  }): Promise<SupabaseResponse<{ user?: SupabaseUserLike | null; session?: SupabaseSessionLike | null } | null>>
   signOut(): Promise<{ error: SupabaseAuthErrorLike | null }>
   getSession(): Promise<SupabaseResponse<{ session: SupabaseSessionLike | null }>>
   refreshSession(): Promise<SupabaseResponse<{ session: SupabaseSessionLike | null }>>
@@ -141,6 +146,23 @@ export function mapSupabaseError(error: unknown): AuthError {
 
   if (code === 'invalid_credentials' || lower.includes('invalid login credentials')) {
     return new AuthError('INVALID_CREDENTIALS', message, { status: 401, cause: error })
+  }
+  if (code === 'invalid_email' || lower.includes('invalid email') || lower.includes('unable to validate email')) {
+    return new AuthError('INVALID_EMAIL', message, { status: 400, cause: error })
+  }
+  if (code === 'email_not_confirmed' || lower.includes('email not confirmed')) {
+    return new AuthError('EMAIL_NOT_CONFIRMED', message, { status: 400, cause: error })
+  }
+  if (code === 'user_banned' || lower.includes('user is banned') || lower.includes('banned')) {
+    return new AuthError('ACCOUNT_DISABLED', message, { status: 403, cause: error })
+  }
+  if (
+    code === 'email_exists' ||
+    code === 'user_already_exists' ||
+    lower.includes('already been registered') ||
+    lower.includes('already registered')
+  ) {
+    return new AuthError('EMAIL_IN_USE', message, { status: 422, cause: error })
   }
   if (code === 'invalid_otp' || lower.includes('invalid totp') || lower.includes('mfa verification failed')) {
     return new AuthError('TOTP_INVALID', message, { status: 401, cause: error })
@@ -293,6 +315,21 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
         loginInFlight = false
       }
     },
+    async register({ email, password, displayName }) {
+      const { data, error } = await auth.signUp({
+        email,
+        password,
+        options: displayName ? { data: { full_name: displayName } } : undefined,
+      })
+      if (error) throw mapSupabaseError(error)
+      if (data?.session?.user) {
+        pendingFactorId = null
+        const mapped = sessionFrom(data.session.user, data.session.expires_at)
+        if (!mapped) throw new AuthError('INVALID_TOKEN', 'Sessione Supabase non disponibile dopo la registrazione')
+        return { status: 'authenticated', session: mapped }
+      }
+      return { status: 'verification_required' }
+    },
     async submitTotp({ code }) {
       if (!pendingFactorId) throw new AuthError('TOTP_INVALID', 'Nessun accesso TOTP in sospeso')
       const challenge = await auth.mfa.challenge({ factorId: pendingFactorId })
@@ -341,6 +378,9 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
       pendingFactorId = null
       const { error } = await auth.signOut()
       if (error) throw mapSupabaseError(error)
+    },
+    cancelPendingAuth() {
+      pendingFactorId = null
     },
     async listPasskeys() {
       if (!auth.passkey) throw new AuthError('UNSUPPORTED', 'Passkey non supportate')

@@ -21,6 +21,7 @@ function fakeAuth(overrides: Partial<SupabaseAuthLike> = {}) {
   const unsubscribe = vi.fn()
   const auth: SupabaseAuthLike = {
     signInWithPassword: vi.fn(async () => ({ data: { user, session }, error: null })),
+    signUp: vi.fn(async () => ({ data: { user, session }, error: null })),
     signOut: vi.fn(async () => ({ error: null })),
     getSession: vi.fn(async () => ({ data: { session }, error: null })),
     refreshSession: vi.fn(async () => ({ data: { session }, error: null })),
@@ -194,6 +195,54 @@ describe('Supabase adapter', () => {
     expect(mapSupabaseError({ message: 'Email rate limit exceeded', status: 429 })).toMatchObject({
       code: 'RATE_LIMITED',
     })
+  })
+
+  it('registrazione: con sessione immediata restituisce autenticato, senza sessione chiede verifica email', async () => {
+    const { client, auth } = fakeAuth()
+    const adapter = createSupabaseAdapter({ client })
+    const immediate = await adapter.register?.({
+      email: 'nuovo@example.org',
+      password: 'Password-lunga-2026!',
+      displayName: 'Nuovo Utente',
+    })
+    expect(auth.signUp).toHaveBeenCalledWith({
+      email: 'nuovo@example.org',
+      password: 'Password-lunga-2026!',
+      options: { data: { full_name: 'Nuovo Utente' } },
+    })
+    expect(immediate).toMatchObject({ status: 'authenticated', session: { user: { id: 'u1' } } })
+
+    vi.mocked(auth.signUp).mockResolvedValue({ data: { user, session: null }, error: null })
+    const pending = await adapter.register?.({ email: 'altro@example.org', password: 'Password-lunga-2026!' })
+    expect(pending).toEqual({ status: 'verification_required' })
+  })
+
+  it('mappa errori di registrazione e account', () => {
+    expect(mapSupabaseError({ code: 'email_exists', message: 'User already registered' })).toMatchObject({
+      code: 'EMAIL_IN_USE',
+    })
+    expect(mapSupabaseError({ code: 'email_not_confirmed', message: 'Email not confirmed' })).toMatchObject({
+      code: 'EMAIL_NOT_CONFIRMED',
+    })
+    expect(mapSupabaseError({ code: 'user_banned', message: 'User is banned' })).toMatchObject({
+      code: 'ACCOUNT_DISABLED',
+    })
+    expect(
+      mapSupabaseError({ code: 'invalid_email', message: 'Unable to validate email address: invalid format' }),
+    ).toMatchObject({ code: 'INVALID_EMAIL' })
+  })
+
+  it('cancelPendingAuth azzera il fattore TOTP in sospeso', async () => {
+    const { client, auth } = fakeAuth()
+    vi.mocked(auth.mfa.listFactors).mockResolvedValue({
+      data: { all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], totp: [] },
+      error: null,
+    })
+    const adapter = createSupabaseAdapter({ client })
+    await adapter.loginWithPassword({ email: 'a@b.it', password: 'pw' })
+    adapter.cancelPendingAuth?.()
+    await expect(adapter.submitTotp?.({ code: '123456' })).rejects.toMatchObject({ code: 'TOTP_INVALID' })
+    expect(auth.mfa.challenge).not.toHaveBeenCalled()
   })
 
   it('passkey: login, elenco, registrazione, rimozione', async () => {

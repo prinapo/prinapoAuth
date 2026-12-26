@@ -15,8 +15,9 @@ export interface AuthController {
   subscribe(listener: (state: AuthControllerState) => void): () => void
   init(): Promise<void>
   loginWithPassword(email: string, password: string): Promise<AuthLoginResult>
+  register(input: { email: string; password: string; displayName?: string }): Promise<AuthLoginResult>
   submitTotp(code: string): Promise<AuthLoginResult>
-  cancelTotp(): void
+  cancelTotp(): Promise<void>
   loginWithPasskey(input?: { email?: string }): Promise<AuthLoginResult>
   refresh(): Promise<AuthSession | null>
   logout(): Promise<void>
@@ -46,6 +47,7 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
     capabilities: adapter.capabilities(),
     initialized: false,
     pendingTotp: false,
+    pendingVerification: false,
     loading: false,
     error: null,
   }
@@ -71,11 +73,19 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         session,
         user: session.user,
         pendingTotp: false,
+        pendingVerification: false,
         error: null,
         ...extra,
       })
     } else {
-      patch({ status: 'anonymous', session: null, user: null, pendingTotp: false, ...extra })
+      patch({
+        status: 'anonymous',
+        session: null,
+        user: null,
+        pendingTotp: false,
+        pendingVerification: false,
+        ...extra,
+      })
     }
   }
 
@@ -120,7 +130,27 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
 
   async function completeLogin(result: AuthLoginResult): Promise<AuthLoginResult> {
     if (result.status === 'totp_required') {
-      patch({ pendingTotp: true, status: 'anonymous', session: null, user: null, loading: false, error: null })
+      patch({
+        pendingTotp: true,
+        pendingVerification: false,
+        status: 'anonymous',
+        session: null,
+        user: null,
+        loading: false,
+        error: null,
+      })
+      return result
+    }
+    if (result.status === 'verification_required') {
+      patch({
+        pendingTotp: false,
+        pendingVerification: true,
+        status: 'anonymous',
+        session: null,
+        user: null,
+        loading: false,
+        error: null,
+      })
       return result
     }
     applySession(result.session, { initialized: true, loading: false })
@@ -140,6 +170,13 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         return completeLogin(result)
       })
     },
+    register(input) {
+      return wrap(async () => {
+        if (!adapter.register || !adapter.capabilities().registration) throw unsupported('registration')
+        const result = await adapter.register(input)
+        return completeLogin(result)
+      })
+    },
     submitTotp(code) {
       return wrap(async () => {
         if (!adapter.submitTotp) throw unsupported('TOTP')
@@ -148,8 +185,12 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         return completeLogin(result)
       })
     },
-    cancelTotp() {
-      patch({ pendingTotp: false, error: null })
+    async cancelTotp() {
+      try {
+        await adapter.cancelPendingAuth?.()
+      } finally {
+        patch({ pendingTotp: false, pendingVerification: false, error: null })
+      }
     },
     loginWithPasskey(input) {
       return wrap(async () => {

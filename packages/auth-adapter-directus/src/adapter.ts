@@ -572,6 +572,9 @@ export function createDirectusAdapter(options: DirectusAdapterOptions): Directus
         notify(null)
       }
     },
+    cancelPendingAuth() {
+      pendingCredentials = null
+    },
     async listPasskeys() {
       requireWebAuthn()
       const data = (await authorizedRaw(`${webauthnBase}/webauthn/credentials`)) as { credentials?: unknown[] }

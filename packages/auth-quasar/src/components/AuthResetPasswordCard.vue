@@ -3,6 +3,7 @@ import { QBanner, QBtn, QCard, QForm } from 'quasar'
 import { computed, ref } from 'vue'
 import { authErrorMessage, useAuthI18n } from '../i18n'
 import { useAuthStore } from '../store'
+import { getPasswordPolicy } from '../policy'
 import PasswordField from './PasswordField.vue'
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   token: '',
   tokenRequired: false,
-  minLength: 12,
+  minLength: undefined,
   backHref: '',
 })
 
@@ -27,6 +28,7 @@ const password = ref('')
 const confirm = ref('')
 const localError = ref('')
 const success = ref(false)
+const effectiveMinLength = computed(() => props.minLength ?? getPasswordPolicy().minLength)
 
 const displayError = computed(() => {
   if (localError.value) return localError.value
@@ -39,8 +41,8 @@ async function onSubmit(): Promise<void> {
     localError.value = t('reset.missingToken')
     return
   }
-  if (password.value.length < props.minLength) {
-    localError.value = t('reset.tooShort', { min: props.minLength })
+  if (password.value.length < effectiveMinLength.value) {
+    localError.value = t('reset.tooShort', { min: effectiveMinLength.value })
     return
   }
   if (password.value !== confirm.value) {

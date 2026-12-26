@@ -57,7 +57,7 @@ describe('store Quasar', () => {
     await store.controller.init()
     await store.loginWithPassword('a@example.org', 'pw')
     expect(store.pendingTotp).toBe(true)
-    store.cancelTotp()
+    await store.cancelTotp()
     expect(store.pendingTotp).toBe(false)
   })
 })

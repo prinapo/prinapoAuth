@@ -106,6 +106,54 @@ describe('createAuthController', () => {
     await expect(controller.registerPasskey({ label: 'Telefono' })).rejects.toMatchObject({ code: 'UNSUPPORTED' })
   })
 
+  it('registrazione: sessione immediata oppure verifica email richiesta', async () => {
+    const register = vi.fn(async () => ({ status: 'authenticated' as const, session }))
+    const adapter = fakeAdapter({ register, capabilities: () => ({ ...capabilities, registration: true }) })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    const result = await controller.register({ email: 'a@example.org', password: 'pw', displayName: 'Anna' })
+    expect(result.status).toBe('authenticated')
+    expect(register).toHaveBeenCalledWith({ email: 'a@example.org', password: 'pw', displayName: 'Anna' })
+    expect(controller.getState()).toMatchObject({ status: 'authenticated', pendingVerification: false })
+
+    const verifyAdapter = fakeAdapter({
+      register: vi.fn(async () => ({ status: 'verification_required' as const })),
+      capabilities: () => ({ ...capabilities, registration: true }),
+    })
+    const second = createAuthController(verifyAdapter, { autoInit: false })
+    await second.init()
+    await second.register({ email: 'b@example.org', password: 'pw' })
+    expect(second.getState()).toMatchObject({
+      status: 'anonymous',
+      pendingVerification: true,
+      pendingTotp: false,
+      error: null,
+    })
+  })
+
+  it('registrazione non supportata se manca il metodo o la capability', async () => {
+    const controller = createAuthController(fakeAdapter(), { autoInit: false })
+    await controller.init()
+    await expect(controller.register({ email: 'a@b.it', password: 'pw' })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+    })
+  })
+
+  it("cancelTotp annulla anche lo stato in sospeso dell'adapter", async () => {
+    const cancelPendingAuth = vi.fn()
+    const adapter = fakeAdapter({
+      loginWithPassword: vi.fn(async () => ({ status: 'totp_required' as const })),
+      cancelPendingAuth,
+    })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    await controller.loginWithPassword('a@example.org', 'pw')
+    expect(controller.getState().pendingTotp).toBe(true)
+    await controller.cancelTotp()
+    expect(cancelPendingAuth).toHaveBeenCalled()
+    expect(controller.getState()).toMatchObject({ pendingTotp: false, pendingVerification: false, error: null })
+  })
+
   it('propaga gli eventi del provider tramite onAuthStateChange', async () => {
     let emit: ((value: AuthSession | null) => void) | null = null
     const adapter = fakeAdapter({

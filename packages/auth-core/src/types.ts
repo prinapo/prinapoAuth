@@ -27,7 +27,8 @@ export interface AuthSession {
   expiresAt?: number | null
 }
 
-export type AuthLoginResult = { status: 'authenticated'; session: AuthSession } | { status: 'totp_required' }
+export type AuthLoginResult =
+  { status: 'authenticated'; session: AuthSession } | { status: 'totp_required' } | { status: 'verification_required' }
 
 export interface PasskeyInfo {
   id: string
@@ -55,12 +56,15 @@ export interface AuthAdapter {
   init?(): Promise<void>
   getSession(): Promise<AuthSession | null>
   loginWithPassword(input: { email: string; password: string }): Promise<AuthLoginResult>
+  register?(input: { email: string; password: string; displayName?: string }): Promise<AuthLoginResult>
   submitTotp?(input: { code: string }): Promise<AuthLoginResult>
   loginWithPasskey?(input?: { email?: string }): Promise<AuthLoginResult>
   requestPasswordReset(email: string, redirectTo?: string): Promise<void>
   resetPassword(input: { token?: string; password: string }): Promise<void>
   changePassword(input: { currentPassword?: string; newPassword: string }): Promise<void>
   logout(): Promise<void>
+  /** Annulla credenziali/challenge di un login in sospeso (TOTP, passkey). */
+  cancelPendingAuth?(): void | Promise<void>
   listPasskeys?(): Promise<PasskeyInfo[]>
   registerPasskey?(input?: { label?: string }): Promise<PasskeyInfo>
   removePasskey?(id: string): Promise<void>
@@ -80,6 +84,7 @@ export interface AuthControllerState {
   capabilities: AuthCapabilities
   initialized: boolean
   pendingTotp: boolean
+  pendingVerification: boolean
   loading: boolean
   error: import('./errors').AuthError | null
 }

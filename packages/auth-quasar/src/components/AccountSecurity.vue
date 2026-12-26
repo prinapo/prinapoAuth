@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import type { PasskeyInfo, TotpEnrollment, TotpFactor } from '@prinapo/auth-core'
 import { authErrorMessage, useAuthI18n } from '../i18n'
 import { useAuthStore } from '../store'
+import { getPasswordPolicy } from '../policy'
 import PasswordField from './PasswordField.vue'
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  minPasswordLength: 12,
+  minPasswordLength: undefined,
   showLogout: true,
   title: '',
   subtitle: '',
@@ -44,6 +45,7 @@ const canChangePassword = computed(() => store.capabilities.changePassword)
 const canTotpEnroll = computed(() => store.capabilities.totpEnrollment)
 const canTotpLogin = computed(() => store.capabilities.totpLogin)
 const canPasskeys = computed(() => store.capabilities.passkeyRegistration)
+const effectiveMinPasswordLength = computed(() => props.minPasswordLength ?? getPasswordPolicy().minLength)
 const hasAnyFeature = computed(() => canChangePassword.value || canTotpEnroll.value || canPasskeys.value)
 
 function clearFeedback(): void {
@@ -64,8 +66,8 @@ function formatDate(value: string | null | undefined): string {
 
 async function changePassword(): Promise<void> {
   clearFeedback()
-  if (newPassword.value.length < props.minPasswordLength) {
-    errorText.value = t('reset.tooShort', { min: props.minPasswordLength })
+  if (newPassword.value.length < effectiveMinPasswordLength.value) {
+    errorText.value = t('reset.tooShort', { min: effectiveMinPasswordLength.value })
     return
   }
   if (newPassword.value !== confirmPassword.value) {

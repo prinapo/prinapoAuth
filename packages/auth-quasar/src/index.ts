@@ -21,6 +21,7 @@ export { default as PrinapoLoginCard } from './components/AuthLoginCard.vue'
 export { default as PrinapoForgotPasswordCard } from './components/AuthForgotPasswordCard.vue'
 export { default as PrinapoResetPasswordCard } from './components/AuthResetPasswordCard.vue'
 export { default as PrinapoAccountSecurity } from './components/AccountSecurity.vue'
+export { default as PrinapoRegisterCard } from './components/RegisterCard.vue'
 
 export {
   AuthError,

@@ -131,6 +131,21 @@ describe('Directus adapter', () => {
     await expect(adapter.submitTotp({ code: '000000' })).rejects.toMatchObject({ code: 'TOTP_INVALID' })
   })
 
+  it('cancelPendingAuth annulla il login TOTP in sospeso', async () => {
+    const adapter = createDirectusAdapter({
+      apiUrl: 'https://api.example.org',
+      storage: stored,
+      sessionMarker: createMemoryMarker(),
+      fetch: mockFetch(async () =>
+        json({ errors: [{ message: 'Invalid user OTP.', extensions: { code: 'INVALID_OTP' } }] }, 401),
+      ),
+    })
+    const first = await adapter.loginWithPassword({ email: 'mario@example.org', password: 'segreta' })
+    expect(first).toEqual({ status: 'totp_required' })
+    adapter.cancelPendingAuth?.()
+    await expect(adapter.submitTotp({ code: '123456' })).rejects.toMatchObject({ code: 'TOTP_INVALID' })
+  })
+
   it('mappa credenziali errate e codice TOTP errato', async () => {
     const adapter = createDirectusAdapter({
       apiUrl: 'https://api.example.org',

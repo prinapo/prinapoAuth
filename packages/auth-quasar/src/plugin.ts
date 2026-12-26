@@ -2,11 +2,13 @@ import type { App } from 'vue'
 import { getActivePinia, type Pinia } from 'pinia'
 import { setAuthLocale, setAuthMessages } from './i18n'
 import { configureAuth, useAuthStore, type AuthStore, type PrinapoAuthOptions } from './store'
+import { setPasswordPolicy } from './policy'
 import PasswordField from './components/PasswordField.vue'
 import AuthLoginCard from './components/AuthLoginCard.vue'
 import AuthForgotPasswordCard from './components/AuthForgotPasswordCard.vue'
 import AuthResetPasswordCard from './components/AuthResetPasswordCard.vue'
 import AccountSecurity from './components/AccountSecurity.vue'
+import RegisterCard from './components/RegisterCard.vue'
 
 export const PRINAPO_AUTH_KEY = Symbol('prinapo-auth')
 
@@ -26,6 +28,7 @@ export function createPrinapoAuth(options: PrinapoAuthOptions): PrinapoAuthPlugi
       configureAuth(options)
       setAuthLocale(options.locale ?? 'it')
       if (options.messages) setAuthMessages(options.locale ?? 'it', options.messages)
+      setPasswordPolicy(options.passwordPolicy)
 
       const targetPinia = pinia ?? getActivePinia() ?? (app.config.globalProperties.$pinia as Pinia | undefined)
       if (!targetPinia) {
@@ -39,6 +42,7 @@ export function createPrinapoAuth(options: PrinapoAuthOptions): PrinapoAuthPlugi
       app.component('PrinapoForgotPasswordCard', AuthForgotPasswordCard)
       app.component('PrinapoResetPasswordCard', AuthResetPasswordCard)
       app.component('PrinapoAccountSecurity', AccountSecurity)
+      app.component('PrinapoRegisterCard', RegisterCard)
       app.component('PrinapoPasswordField', PasswordField)
     },
   }
