@@ -132,6 +132,55 @@ describe('Supabase adapter', () => {
     expect(auth.mfa.challenge).toHaveBeenCalledTimes(2)
   })
 
+  it('non inoltra il SIGNED_IN intermedio (aal1) durante il login con TOTP', async () => {
+    let authListener: ((event: string, session: SupabaseSessionLike | null) => void) | null = null
+    const { client, auth } = fakeAuth()
+    vi.mocked(auth.onAuthStateChange).mockImplementation(callback => {
+      authListener = callback
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    vi.mocked(auth.mfa.listFactors).mockResolvedValue({
+      data: { all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], totp: [] },
+      error: null,
+    })
+    vi.mocked(auth.signInWithPassword).mockImplementation(async () => {
+      // Comportamento reale di supabase-js: evento prima che la promise risolva.
+      authListener?.('SIGNED_IN', session)
+      return { data: { user, session }, error: null }
+    })
+    const adapter = createSupabaseAdapter({ client })
+    await adapter.init?.()
+    const listener = vi.fn()
+    adapter.onAuthStateChange?.(listener)
+
+    const result = await adapter.loginWithPassword({ email: 'collezionista@example.org', password: 'pw' })
+
+    expect(result).toEqual({ status: 'totp_required' })
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('durante il login non emette il SIGNED_IN intermedio (nessun doppio evento)', async () => {
+    let authListener: ((event: string, session: SupabaseSessionLike | null) => void) | null = null
+    const { client, auth } = fakeAuth()
+    vi.mocked(auth.onAuthStateChange).mockImplementation(callback => {
+      authListener = callback
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    vi.mocked(auth.signInWithPassword).mockImplementation(async () => {
+      authListener?.('SIGNED_IN', session)
+      return { data: { user, session }, error: null }
+    })
+    const adapter = createSupabaseAdapter({ client })
+    await adapter.init?.()
+    const listener = vi.fn()
+    adapter.onAuthStateChange?.(listener)
+
+    const result = await adapter.loginWithPassword({ email: 'collezionista@example.org', password: 'pw' })
+
+    expect(result.status).toBe('authenticated')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it('credenziali errate e rate limit sono mappati', async () => {
     const { client, auth } = fakeAuth()
     vi.mocked(auth.signInWithPassword).mockResolvedValue({
@@ -192,6 +241,7 @@ describe('Supabase adapter', () => {
     const adapter = createSupabaseAdapter({ client })
     expect(await adapter.listTotpFactors?.()).toEqual([
       { id: 'f1', friendlyName: 'Telefono', createdAt: '2026-01-02T00:00:00.000Z' },
+      { id: 'f2', friendlyName: null, createdAt: null },
     ])
     const enrollment = await adapter.enrollTotp?.()
     expect(enrollment).toEqual({

@@ -195,6 +195,7 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
   const client = options.client
   const auth = client.auth
   let pendingFactorId: string | null = null
+  let loginInFlight = false
   let unsubscribeAuth: (() => void) | null = null
   const listeners = new Set<(session: AuthSession | null) => void>()
   const capabilities = (): AuthCapabilities => {
@@ -220,6 +221,11 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
         for (const listener of listeners) listener(null)
         return
       }
+      // Durante un login email/password o passkey supabase-js emette SIGNED_IN
+      // con sessione `aal1` PRIMA che si possa verificare la presenza di un
+      // fattore TOTP. Inoltrarlo farebbe credere al resto dell'app che il login
+      // sia completo mentre serve ancora il codice.
+      if (loginInFlight) return
       if (AUTH_EVENTS_WITH_SESSION.has(event) && session?.user) {
         const mapped = sessionFrom(session.user, session.expires_at)
         if (mapped) for (const listener of listeners) listener(mapped)
@@ -242,8 +248,11 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
     const { data, error } = await auth.mfa.listFactors()
     if (error) throw mapSupabaseError(error)
     const all = Array.isArray(data?.all) ? data.all : Array.isArray(data?.totp) ? data.totp : []
+    // Includiamo anche i fattori TOTP non ancora verificati: l'app li tratta
+    // come secondo fattore da completare al login (challengeAndVerify verifica
+    // il fattore al primo codice valido).
     return all
-      .filter(factor => factor.factor_type === 'totp' && factor.status !== 'unverified')
+      .filter(factor => factor.factor_type === 'totp')
       .map(factor => ({
         id: factor.id,
         friendlyName: factor.friendly_name ?? null,
@@ -275,9 +284,14 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
     },
     getSession: currentSession,
     async loginWithPassword({ email, password }) {
-      const { data, error } = await auth.signInWithPassword({ email, password })
-      if (error) throw mapSupabaseError(error)
-      return completeWithMfaCheck(data?.session)
+      loginInFlight = true
+      try {
+        const { data, error } = await auth.signInWithPassword({ email, password })
+        if (error) throw mapSupabaseError(error)
+        return await completeWithMfaCheck(data?.session)
+      } finally {
+        loginInFlight = false
+      }
     },
     async submitTotp({ code }) {
       if (!pendingFactorId) throw new AuthError('TOTP_INVALID', 'Nessun accesso TOTP in sospeso')
@@ -299,9 +313,14 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
     async loginWithPasskey() {
       if (!auth.signInWithPasskey)
         throw new AuthError('UNSUPPORTED', 'Passkey non supportate da questa versione di supabase-js')
-      const { data, error } = await auth.signInWithPasskey()
-      if (error) throw mapSupabaseError(error)
-      return completeWithMfaCheck(data?.session)
+      loginInFlight = true
+      try {
+        const { data, error } = await auth.signInWithPasskey()
+        if (error) throw mapSupabaseError(error)
+        return await completeWithMfaCheck(data?.session)
+      } finally {
+        loginInFlight = false
+      }
     },
     async requestPasswordReset(email, redirectTo) {
       const { error } = await auth.resetPasswordForEmail(email, {

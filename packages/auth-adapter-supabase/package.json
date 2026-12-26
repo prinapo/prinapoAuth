@@ -1,6 +1,6 @@
 {
   "name": "@prinapo/auth-adapter-supabase",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Adapter Supabase Auth per Prinapo Auth: password, TOTP, passkey, reset",
   "type": "module",
   "license": "MIT",
