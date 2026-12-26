@@ -4,7 +4,7 @@ Monorepo privato per l'autenticazione condivisa delle app Quasar: **una sola int
 
 Obiettivo: correggere una volta sola i problemi di sicurezza e UX dell'autenticazione e propagarli alle app tramite versione del pacchetto, senza riscrivere le pagine in ogni progetto.
 
-> Stato: **0.1.0 — fondamenta**, repository pubblico, pacchetti configurati per la pubblicazione pubblica su npmjs. Le app esistenti non sono ancora migrate (vedi `ROADMAP.md`).
+> Stato: **0.1.0 — fondamenta**, pubblicata su npmjs (`@prinapo/*`). Le app esistenti non sono ancora migrate (vedi `ROADMAP.md`).
 
 ## Pacchetti
 
@@ -42,8 +42,6 @@ npm install @prinapo/auth-quasar @prinapo/auth-adapter-directus @prinapo/auth-co
 # oppure per Supabase
 npm install @prinapo/auth-core @prinapo/auth-adapter-supabase
 ```
-
-(La pubblicazione della versione 0.1.0 su npmjs richiede il secret `NPM_TOKEN` nel repository; vedi `ROADMAP.md`.)
 
 Peer dependency di `@prinapo/auth-quasar`: `vue ^3.5`, `quasar ^2.24`, `pinia ^4`.
 
