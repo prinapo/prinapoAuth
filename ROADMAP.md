@@ -14,6 +14,7 @@
 ## 0.2.0 — Pilot e hardening (prossimo)
 
 - [x] Pubblicare `0.1.0` su GitHub Packages (workflow release, tag `v0.1.0`).
+- [ ] Pubblicare `0.1.0` su npmjs: aggiungere il secret `NPM_TOKEN`, poi lanciare il workflow Release su `main`.
 - [ ] Creare il primo changeset per la prossima versione.
 - [ ] Test E2E della demo contro Directus 11 (Docker) e Supabase locale (Playwright).
 - [ ] Test di integrazione WebAuthn con autenticatore virtuale Chromium (login discoverable, registrazione, replay challenge).

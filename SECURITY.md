@@ -55,5 +55,5 @@ Aprire un issue privato o contattare i manutentori. Non pubblicare dettagli di v
 ## Dipendenze e supply chain
 
 - CI: lint, typecheck, test, build, `pnpm audit --audit-level high`, CodeQL, Dependabot.
-- Pubblicazione solo tramite workflow GitHub Actions con `GITHUB_TOKEN` a permessi minimi; abilitare 2FA obbligatoria sugli account con accesso al repository.
-- I pacchetti sono privati (`publishConfig.access = restricted`).
+- Pubblicazione solo tramite workflow GitHub Actions con secret `NPM_TOKEN` a permessi minimi e provenienza npm; abilitare 2FA obbligatoria sugli account npm e GitHub con accesso al repository.
+- Repository e pacchetti sono pubblici; eventuali segnalazioni di sicurezza vanno gestite in privato prima della divulgazione.

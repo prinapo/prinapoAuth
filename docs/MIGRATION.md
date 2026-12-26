@@ -4,7 +4,7 @@ Ordine consigliato: `volontari` → `banco` → `ricette` → `maigret`.
 
 ## Regole comuni
 
-1. Installare i pacchetti da GitHub Packages (`.npmrc` con scope `@prinapo`).
+1. Installare i pacchetti da npmjs (`npm install @prinapo/...`): nessun token o `.npmrc` necessario.
 2. Nel boot dell'app: `app.use(pinia)` poi `app.use(createPrinapoAuth({ adapter }))`.
 3. Sostituire le pagine di login, forgot/reset password e sicurezza account con i componenti del kit.
 4. **Non** spostare route guard e menu nel kit: restano nell'app e leggono `useAuthStore().isAuthenticated` e i ruoli dal proprio store/backend.

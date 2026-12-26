@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Adapter Directus per Prinapo Auth: sessione cookie httpOnly, TOTP, reset password, passkey",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -38,11 +38,12 @@
     "@simplewebauthn/browser": "^14.2.0"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/prinapo/prinapoAuth.git"
+    "url": "git+https://github.com/prinapo/prinapoAuth.git",
+    "directory": "packages/auth-adapter-directus"
   }
 }

@@ -4,7 +4,7 @@ Monorepo privato per l'autenticazione condivisa delle app Quasar: **una sola int
 
 Obiettivo: correggere una volta sola i problemi di sicurezza e UX dell'autenticazione e propagarli alle app tramite versione del pacchetto, senza riscrivere le pagine in ogni progetto.
 
-> Stato: **0.1.0 — fondamenta**, pubblicata su GitHub Packages (privata). Le app esistenti non sono ancora migrate (vedi `ROADMAP.md`).
+> Stato: **0.1.0 — fondamenta**, repository pubblico, pacchetti configurati per la pubblicazione pubblica su npmjs. Le app esistenti non sono ancora migrate (vedi `ROADMAP.md`).
 
 ## Pacchetti
 
@@ -35,19 +35,15 @@ Controller / sessione (@prinapo/auth-core)
 
 ## Installazione nelle app
 
-I pacchetti sono privati e pubblicati su GitHub Packages:
-
-```ini
-# .npmrc dell'app
-@prinapo:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
-```
+I pacchetti sono pubblici su npmjs: nessun `.npmrc`, token o secret da configurare nelle app.
 
 ```bash
-pnpm add @prinapo/auth-quasar @prinapo/auth-adapter-directus @prinapo/auth-core
+npm install @prinapo/auth-quasar @prinapo/auth-adapter-directus @prinapo/auth-core
 # oppure per Supabase
-pnpm add @prinapo/auth-core @prinapo/auth-adapter-supabase
+npm install @prinapo/auth-core @prinapo/auth-adapter-supabase
 ```
+
+(La pubblicazione della versione 0.1.0 su npmjs richiede il secret `NPM_TOKEN` nel repository; vedi `ROADMAP.md`.)
 
 Peer dependency di `@prinapo/auth-quasar`: `vue ^3.5`, `quasar ^2.24`, `pinia ^4`.
 
@@ -179,7 +175,7 @@ pnpm test             # Vitest: 62 test su core, adapter, store, webauthn
 pnpm build
 ```
 
-Pubblicazione: workflow `.github/workflows/release.yml` su tag `v*` o manuale, con `changeset publish` verso GitHub Packages (permesso `packages: write`).
+Pubblicazione: workflow `.github/workflows/release.yml` su tag `v*` o manuale, con `changeset publish` verso npmjs (`NPM_TOKEN`, provenienza npm abilitata).
 
 Vedi anche:
 

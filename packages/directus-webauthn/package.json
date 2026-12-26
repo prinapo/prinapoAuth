@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Estensione Directus per passkey WebAuthn di Prinapo Auth (challenge monouso, discoverable, cookie httpOnly)",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
@@ -34,11 +34,12 @@
     "@simplewebauthn/server": "^14.2.1"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/prinapo/prinapoAuth.git"
+    "url": "git+https://github.com/prinapo/prinapoAuth.git",
+    "directory": "packages/directus-webauthn"
   }
 }
