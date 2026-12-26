@@ -1,0 +1,40 @@
+# Roadmap
+
+## 0.1.0 — Fondamenta (fatto)
+
+- [x] Monorepo pnpm, TypeScript, changesets, CI, CodeQL, release workflow.
+- [x] `@prinapo/auth-core`: contratto adapter, capacità, errori, controller, refresh helper, redirect sicuri.
+- [x] `@prinapo/auth-adapter-directus`: cookie mode, single-flight + lock tra schede, errori transitori, TOTP, reset, passkey opzionali.
+- [x] `@prinapo/auth-adapter-supabase`: password, TOTP login/enrollment, passkey, reset, cambio password.
+- [x] `@prinapo/auth-quasar`: login, forgot/reset, sicurezza account, password field con mostra/nascondi, Caps Lock, strength meter, i18n it/en.
+- [x] `@prinapo/directus-webauthn`: estrazione da `banco` con challenge monouso, discoverable, anti-enumerazione, cookie httpOnly.
+- [x] Demo Quasar con i due adapter.
+- [x] 62 test unitari (core, adapter, store, webauthn).
+
+## 0.2.0 — Pilot e hardening (prossimo)
+
+- [ ] Pubblicare `0.1.0` su GitHub Packages (workflow release) e creare il primo changeset.
+- [ ] Test E2E della demo contro Directus 11 (Docker) e Supabase locale (Playwright).
+- [ ] Test di integrazione WebAuthn con autenticatore virtuale Chromium (login discoverable, registrazione, replay challenge).
+- [ ] Test di concorrenza refresh tra due schede sul browser.
+- [ ] Verificare il mount path dell'estensione Directus (`@prinapo/directus-webauthn` in cartella `prinapo-auth-webauthn`).
+- [ ] Migrazione pilot di `volontari`: sostituire `src/stores/auth.store.js`, `src/services/session.js`, `src/services/api.js` e le pagine Login/Reset/ChangePassword/Impostazioni sicurezza.
+- [ ] Documentare la CSP consigliata per le app.
+
+## 0.3.0 — Adozione Directus
+
+- [ ] `banco`: installare `@prinapo/directus-webauthn`, rimuovere il WebAuthn custom da `banco-api`, sostituire le pagine auth; valutare TOTP per admin.
+- [ ] `ricette`: allineare Pinia 4 (e Quasar se necessario), sostituire le pagine auth.
+- [ ] Ritirare i moduli duplicati nelle app.
+
+## 0.4.0 — Adozione Supabase
+
+- [ ] `maigret`: sostituire Login/Reset/MFA/Profilo sicurezza con l'adapter Supabase, mantenendo RLS e sudo mode esistenti.
+- [ ] Valutare un helper opzionale per il blocco biometrico Capacitor.
+
+## Futuro
+
+- [ ] Adapter OIDC (`oidc-client-ts`) per Zitadel/Authentik/Keycloak/Auth0, in modalità redirect.
+- [ ] Componente registrazione opt-in.
+- [ ] Storybook o pagina demo componenti.
+- [ ] Pubblicazione automatica su tag con changesets.

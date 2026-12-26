@@ -1,0 +1,8 @@
+packages:
+  - 'packages/*'
+  - 'examples/*'
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@vue/language-core@3.4.5'
+  - vue-tsc@3.4.5

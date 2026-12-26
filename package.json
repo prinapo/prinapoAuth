@@ -1,0 +1,48 @@
+{
+  "name": "prinapo-auth-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo Prinapo Auth: autenticazione Quasar condivisa per Directus e Supabase",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22.22.0",
+    "pnpm": ">=12"
+  },
+  "scripts": {
+    "build": "pnpm -r --if-present --workspace-concurrency=1 build",
+    "typecheck": "pnpm -r --if-present --workspace-concurrency=1 typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{ts,js,vue,json,md,css,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,js,vue,json,md,css,yml,yaml}\"",
+    "audit": "pnpm audit --audit-level high",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && changeset publish",
+    "demo:dev": "pnpm --filter @prinapo/auth-demo dev",
+    "demo:build": "pnpm --filter @prinapo/auth-demo build"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0",
+    "@eslint/js": "^10.0.1",
+    "@quasar/vite-plugin": "^2.0.2",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "eslint": "^10.0.1",
+    "eslint-plugin-vue": "^10.9.2",
+    "globals": "^17.0.0",
+    "jsdom": "^31.3.0",
+    "pinia": "^4.1.1",
+    "prettier": "^3.9.5",
+    "quasar": "^2.37.0",
+    "tsup": "^9.0.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-eslint-parser": "^10.4.1",
+    "vue-tsc": "^3.4.5"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "@prinapo/auth-adapter-supabase",
+  "version": "0.1.0",
+  "description": "Adapter Supabase Auth per Prinapo Auth: password, TOTP, passkey, reset",
+  "type": "module",
+  "license": "UNLICENSED",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@prinapo/auth-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": ">=2.100.0"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/prinapo/prinapoAuth.git"
+  }
+}

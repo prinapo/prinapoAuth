@@ -1,0 +1,54 @@
+{
+  "name": "@prinapo/auth-quasar",
+  "version": "0.1.0",
+  "description": "Componenti Quasar di Prinapo Auth: login, recupero password, sicurezza account, TOTP e passkey",
+  "type": "module",
+  "license": "UNLICENSED",
+  "sideEffects": [
+    "**/*.css",
+    "**/*.vue"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "vite build && vue-tsc -p tsconfig.build.json",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@prinapo/auth-core": "workspace:*",
+    "@zxcvbn-ts/core": "^4.3.0",
+    "@zxcvbn-ts/language-common": "^4.2.0",
+    "@zxcvbn-ts/language-it": "^4.1.2"
+  },
+  "peerDependencies": {
+    "pinia": "^4.0.0",
+    "quasar": "^2.24.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "pinia": "^4.1.1",
+    "quasar": "^2.37.0",
+    "vue": "^3.5.48"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/prinapo/prinapoAuth.git"
+  }
+}

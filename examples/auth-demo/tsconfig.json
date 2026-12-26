@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "jsx": "preserve",
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@prinapo/auth-core": ["../../packages/auth-core/src/index.ts"],
+      "@prinapo/auth-quasar": ["../../packages/auth-quasar/src/index.ts"],
+      "@prinapo/auth-adapter-directus": ["../../packages/auth-adapter-directus/src/index.ts"],
+      "@prinapo/auth-adapter-supabase": ["../../packages/auth-adapter-supabase/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "env.d.ts"]
+}

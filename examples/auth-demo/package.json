@@ -1,0 +1,31 @@
+{
+  "name": "@prinapo/auth-demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "App Quasar di esempio per Prinapo Auth (Directus o Supabase)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 9080",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 9080",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@prinapo/auth-adapter-directus": "workspace:*",
+    "@prinapo/auth-adapter-supabase": "workspace:*",
+    "@prinapo/auth-core": "workspace:*",
+    "@prinapo/auth-quasar": "workspace:*",
+    "@quasar/extras": "^2.1.0",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "pinia": "^4.1.1",
+    "quasar": "^2.37.0",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@quasar/vite-plugin": "^2.0.2",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.5"
+  }
+}

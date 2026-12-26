@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.quasar/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+.turbo/
+.vite/
+playwright-report/
+test-results/
+
+# dichiarazioni generate per errore dentro src
+packages/*/src/**/*.d.ts
