@@ -4,7 +4,7 @@ Monorepo privato per l'autenticazione condivisa delle app Quasar: **una sola int
 
 Obiettivo: correggere una volta sola i problemi di sicurezza e UX dell'autenticazione e propagarli alle app tramite versione del pacchetto, senza riscrivere le pagine in ogni progetto.
 
-> Stato: **0.1.0** pubblicata su npmjs (`@prinapo/*`), `@prinapo/auth-quasar` **0.1.1** in approvazione su npm (staged). `maigret` è la prima app integrata; le altre sono da migrare (vedi `ROADMAP.md`).
+> Stato: pubblicati su npmjs `@prinapo/auth-core` 0.1.0, `@prinapo/auth-adapter-directus` 0.1.0, `@prinapo/directus-webauthn` 0.1.0, `@prinapo/auth-adapter-supabase` 0.1.1, `@prinapo/auth-quasar` 0.1.2. `maigret` è la prima app integrata; le altre sono da migrare (vedi `ROADMAP.md`).
 
 ## Pacchetti
 

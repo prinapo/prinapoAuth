@@ -32,7 +32,7 @@
 ## 0.4.0 — Adozione Supabase
 
 - [x] `maigret` (pilot anticipato, 2026-12-26): boot `prinapoAuth`, adapter Supabase, Login/Forgot/Reset/MFA/Sicurezza account con il kit; RLS, sudo mode, registrazione e biometria restano nell'app.
-- [ ] Aggiornare `maigret` a `@prinapo/auth-quasar@0.1.1` dopo l'approvazione su npm (prefill email forgot + redirect automatico dopo reset).
+- [x] `maigret` aggiornata a `@prinapo/auth-quasar@0.1.2` e `@prinapo/auth-adapter-supabase@0.1.1`.
 - [ ] Valutare un helper opzionale per il blocco biometrico Capacitor.
 
 ## Futuro
