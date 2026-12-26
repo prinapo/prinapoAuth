@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   authenticated: []
-  'forgot-password': []
+  'forgot-password': [email: string]
 }>()
 
 const { t } = useAuthI18n()
@@ -198,7 +198,7 @@ function onBack(): void {
           color="primary"
           :label="t('login.forgot')"
           data-testid="login-forgot"
-          @click="emit('forgot-password')"
+          @click="emit('forgot-password', email.trim().toLowerCase())"
         />
       </div>
     </q-form>

@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<Props>(), {
   backHref: '',
 })
 
-const emit = defineEmits<{ back: [] }>()
+const emit = defineEmits<{ back: []; done: [] }>()
 
 const { t } = useAuthI18n()
 const store = useAuthStore()
@@ -51,6 +51,7 @@ async function onSubmit(): Promise<void> {
     success.value = true
     password.value = ''
     confirm.value = ''
+    emit('done')
   } catch {
     // errore normalizzato nello store
   }

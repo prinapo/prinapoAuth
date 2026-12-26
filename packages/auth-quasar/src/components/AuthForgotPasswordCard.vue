@@ -6,18 +6,20 @@ import { useAuthStore } from '../store'
 interface Props {
   resetRedirectTo?: string
   backHref?: string
+  initialEmail?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   resetRedirectTo: '',
   backHref: '',
+  initialEmail: '',
 })
 
 const emit = defineEmits<{ back: [] }>()
 
 const { t } = useAuthI18n()
 const store = useAuthStore()
-const email = ref('')
+const email = ref(props.initialEmail)
 const localError = ref('')
 const sent = ref(false)
 
