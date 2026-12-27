@@ -41,5 +41,6 @@ Ordine consigliato: `volontari` → `banco` → `ricette` → `maigret`.
 
 - Sostituire `src/auth/authService.js` (parte sessioni/login), `src/pages/LoginPage.vue`, `ResetPasswordPage.vue`, `MfaVerifyPage.vue`, `UserProfilePage.vue` (parte sicurezza) con il kit.
 - Passare a `createSupabaseAdapter` il client esistente; **non** toccare RLS, `profiles`, sudo mode (`admin_sessions` / `aal2`) che restano nell'app.
-- La biometria Capacitor resta locale all'app.
+- La biometria Capacitor usa `@prinapo/auth-capacitor` (`configureBiometric({ storageKey: 'maigret.auth.biometric' })`, `useBiometricLock`, `PrinapoBiometricLock`, `useBiometricSettings`).
+- La registrazione usa `PrinapoRegisterCard`; termini/privacy restano nell'app tramite slot.
 - Attenzione: il kit mostra MFA/passkey solo se `capabilities` è true; il flusso di elevazione amministrativa resta separato.

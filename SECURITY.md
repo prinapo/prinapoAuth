@@ -13,7 +13,7 @@
 - **Autorizzazione applicativa**: policy Directus, RLS Supabase, permessi su file/Storage, logica di dominio. Restano nei backend e nelle app.
 - **Sicurezza dell'hosting**: CSP, header HTTP, TLS, rate limiting perimetrale. Il kit può documentarli ma non li impone.
 - **Sudo mode / elevazione** (`maigret`): resta specifico dell'app.
-- **Blocco biometrico locale Capacitor**: non è autenticazione; eventualmente helper separato.
+- **Sblocco biometrico locale Capacitor**: coperto da `@prinapo/auth-capacitor`, ma non è autenticazione: è un gate locale su una sessione già valida; non sostituisce MFA/TOTP e non salva segreti.
 
 ## Modello di sessione
 
@@ -30,6 +30,13 @@
 - Sessione persistita da `supabase-js` (default `localStorage`): un XSS può rubare la sessione. La mitigazione è CSP rigorosa + RLS strette.
 - PKCE e refresh token rotation sono delegati a Supabase Auth.
 - `service_role` non deve mai essere usata nel client.
+
+## Registrazione e account
+
+- `register` delega al provider (Supabase `signUp`); non crea utenti Directus (registration=false).
+- Con conferma email richiesta lo stato è `verification_required`, senza sessione.
+- Gli errori GoTrue sono mappati in codici stabili senza esporre messaggi grezzi non tradotti.
+- La `passwordPolicy` del kit è un'aiuto UX: il server deve applicare la propria policy.
 
 ## WebAuthn (estensione Directus)
 
@@ -55,5 +62,5 @@ Aprire un issue privato o contattare i manutentori. Non pubblicare dettagli di v
 ## Dipendenze e supply chain
 
 - CI: lint, typecheck, test, build, `pnpm audit --audit-level high`, CodeQL, Dependabot.
-- Pubblicazione solo tramite workflow GitHub Actions con secret `NPM_TOKEN` a permessi minimi e provenienza npm; abilitare 2FA obbligatoria sugli account npm e GitHub con accesso al repository.
-- Repository e pacchetti sono pubblici; eventuali segnalazioni di sicurezza vanno gestite in privato prima della divulgazione.
+- Pubblicazione solo tramite workflow GitHub Actions con secret `NPM_TOKEN` a permessi minimi; se il token è stage-only le versioni vanno approvate su npmjs → Staged Packages con 2FA. Abilitare 2FA obbligatoria sugli account npm e GitHub.
+- Repository e pacchetti sono pubblici (licenza MIT); eventuali segnalazioni di sicurezza vanno gestite in privato prima della divulgazione.

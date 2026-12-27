@@ -15,7 +15,8 @@
 
 - [x] Pubblicare `0.1.0` su GitHub Packages (workflow release, tag `v0.1.0`).
 - [ ] Pubblicare `0.1.0` su npmjs: aggiungere il secret `NPM_TOKEN` (granular token con **Bypass two-factor authentication** e permesso _Read and write (publish and stage)_), poi lanciare il workflow Release su `main`.
-- [ ] Creare il primo changeset per la prossima versione.
+- [x] `auth-core` 0.2.0, `auth-quasar` 0.2.0, adapter Supabase/Directus 0.2.0, nuovo `@prinapo/auth-capacitor` 0.1.0.
+- [x] Registrazione (`PrinapoRegisterCard` + `adapter.register`), mappatura errori GoTrue completa, `cancelPendingAuth`, `passwordPolicy` condivisa, sblocco biometrico locale estratto in `@prinapo/auth-capacitor`.
 - [ ] Test E2E della demo contro Directus 11 (Docker) e Supabase locale (Playwright).
 - [ ] Test di integrazione WebAuthn con autenticatore virtuale Chromium (login discoverable, registrazione, replay challenge).
 - [ ] Test di concorrenza refresh tra due schede sul browser.
@@ -32,7 +33,7 @@
 ## 0.4.0 — Adozione Supabase
 
 - [x] `maigret` (pilot anticipato, 2026-12-26): boot `prinapoAuth`, adapter Supabase, Login/Forgot/Reset/MFA/Sicurezza account con il kit; RLS, sudo mode, registrazione e biometria restano nell'app.
-- [x] `maigret` aggiornata a `@prinapo/auth-quasar@0.1.2` e `@prinapo/auth-adapter-supabase@0.1.1`.
+- [x] `maigret` aggiornata a `@prinapo/auth-quasar@0.2.0`, `@prinapo/auth-adapter-supabase@0.2.0`, `@prinapo/auth-core@0.2.0` e `@prinapo/auth-capacitor@0.1.0` (registrazione e sblocco biometrico dal kit).
 - [ ] Valutare un helper opzionale per il blocco biometrico Capacitor.
 
 ## Futuro
