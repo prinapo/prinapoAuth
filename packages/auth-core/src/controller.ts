@@ -118,8 +118,14 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
             applySession(session)
           })
         }
-        const session = await adapter.getSession()
-        applySession(session, { initialized: true, loading: false })
+        if (adapter.restore) {
+          const restored = await adapter.restore()
+          if (restored) await completeLogin(restored)
+          else applySession(null, { initialized: true, loading: false })
+        } else {
+          const session = await adapter.getSession()
+          applySession(session, { initialized: true, loading: false })
+        }
       } catch (error) {
         const authError = isAuthError(error) ? error : toAuthError(error)
         patch({ status: 'anonymous', session: null, user: null, initialized: true, loading: false, error: authError })
@@ -136,6 +142,7 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         status: 'anonymous',
         session: null,
         user: null,
+        initialized: true,
         loading: false,
         error: null,
       })
@@ -148,6 +155,7 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         status: 'anonymous',
         session: null,
         user: null,
+        initialized: true,
         loading: false,
         error: null,
       })

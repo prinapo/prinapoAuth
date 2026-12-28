@@ -154,6 +154,47 @@ describe('createAuthController', () => {
     expect(controller.getState()).toMatchObject({ pendingTotp: false, pendingVerification: false, error: null })
   })
 
+  it('init usa restore(): sessione aal1 con TOTP → pending, non autenticato', async () => {
+    const submitTotp = vi.fn(async () => ({ status: 'authenticated' as const, session }))
+    const adapter = fakeAdapter({
+      restore: vi.fn(async () => ({ status: 'totp_required' as const })),
+      getSession: vi.fn(async () => session),
+      submitTotp,
+    })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    expect(adapter.getSession).not.toHaveBeenCalled()
+    expect(controller.getState()).toMatchObject({
+      status: 'anonymous',
+      user: null,
+      session: null,
+      pendingTotp: true,
+      initialized: true,
+      loading: false,
+    })
+    await controller.submitTotp('123456')
+    expect(controller.getState()).toMatchObject({ status: 'authenticated', pendingTotp: false })
+  })
+
+  it('init usa restore(): sessione autenticata o nulla', async () => {
+    const authAdapter = fakeAdapter({
+      restore: vi.fn(async () => ({ status: 'authenticated' as const, session })),
+    })
+    const authController = createAuthController(authAdapter, { autoInit: false })
+    await authController.init()
+    expect(authController.getState()).toMatchObject({ status: 'authenticated', initialized: true })
+
+    const anonAdapter = fakeAdapter({ restore: vi.fn(async () => null) })
+    const anonController = createAuthController(anonAdapter, { autoInit: false })
+    await anonController.init()
+    expect(anonController.getState()).toMatchObject({
+      status: 'anonymous',
+      pendingTotp: false,
+      initialized: true,
+      loading: false,
+    })
+  })
+
   it('propaga gli eventi del provider tramite onAuthStateChange', async () => {
     let emit: ((value: AuthSession | null) => void) | null = null
     const adapter = fakeAdapter({

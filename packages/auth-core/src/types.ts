@@ -54,6 +54,8 @@ export interface AuthAdapter {
   readonly id: string
   capabilities(): AuthCapabilities
   init?(): Promise<void>
+  /** Ripristino all'avvio: può restituire totp_required se serve il secondo fattore. */
+  restore?(): Promise<AuthLoginResult | null>
   getSession(): Promise<AuthSession | null>
   loginWithPassword(input: { email: string; password: string }): Promise<AuthLoginResult>
   register?(input: { email: string; password: string; displayName?: string }): Promise<AuthLoginResult>

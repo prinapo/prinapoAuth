@@ -245,6 +245,60 @@ describe('Supabase adapter', () => {
     expect(auth.mfa.challenge).not.toHaveBeenCalled()
   })
 
+  it('restore con TOTP attivo e sessione aal1: richiede il codice e non emette sessioni intermedie', async () => {
+    let authListener: ((event: string, session: SupabaseSessionLike | null) => void) | null = null
+    const { client, auth } = fakeAuth()
+    vi.mocked(auth.onAuthStateChange).mockImplementation(callback => {
+      authListener = callback
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    vi.mocked(auth.mfa.listFactors).mockResolvedValue({
+      data: { all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], totp: [] },
+      error: null,
+    })
+    vi.mocked(auth.getSession).mockImplementation(async () => {
+      // supabase-js può notificare INITIAL_SESSION durante il ripristino.
+      authListener?.('INITIAL_SESSION', session)
+      return { data: { session }, error: null }
+    })
+    const adapter = createSupabaseAdapter({ client })
+    await adapter.init?.()
+    const listener = vi.fn()
+    adapter.onAuthStateChange?.(listener)
+
+    await expect(adapter.restore?.()).resolves.toEqual({ status: 'totp_required' })
+    expect(listener).not.toHaveBeenCalled()
+
+    // Dopo il restore il fattore è in sospeso: il codice completa il login.
+    const second = await adapter.submitTotp?.({ code: '123456' })
+    expect(second?.status).toBe('authenticated')
+    expect(auth.mfa.challenge).toHaveBeenCalledWith({ factorId: 'f1' })
+  })
+
+  it('restore con sessione aal2 o senza TOTP restituisce la sessione autenticata', async () => {
+    const { client, auth } = fakeAuth()
+    vi.mocked(auth.mfa.listFactors).mockResolvedValue({
+      data: { all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }], totp: [] },
+      error: null,
+    })
+    vi.mocked(auth.mfa.getAuthenticatorAssuranceLevel).mockResolvedValue({
+      data: { currentLevel: 'aal2', nextLevel: 'aal2' },
+      error: null,
+    })
+    const adapter = createSupabaseAdapter({ client })
+    await expect(adapter.restore?.()).resolves.toMatchObject({
+      status: 'authenticated',
+      session: { user: { id: 'u1' } },
+    })
+
+    const { client: clientNoMfa, auth: authNoMfa } = fakeAuth()
+    const adapterNoMfa = createSupabaseAdapter({ client: clientNoMfa })
+    await expect(adapterNoMfa.restore?.()).resolves.toMatchObject({ status: 'authenticated' })
+
+    vi.mocked(authNoMfa.getSession).mockResolvedValue({ data: { session: null }, error: null })
+    await expect(adapterNoMfa.restore?.()).resolves.toBeNull()
+  })
+
   it('passkey: login, elenco, registrazione, rimozione', async () => {
     const { client, auth } = fakeAuth()
     const adapter = createSupabaseAdapter({ client })

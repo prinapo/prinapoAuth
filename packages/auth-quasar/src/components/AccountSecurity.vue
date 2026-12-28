@@ -28,6 +28,7 @@ const store = useAuthStore()
 
 const message = ref('')
 const errorText = ref('')
+const errorSource = ref<'password' | 'totp' | 'passkey' | null>(null)
 const busy = ref(false)
 
 const currentPassword = ref('')
@@ -51,10 +52,16 @@ const hasAnyFeature = computed(() => canChangePassword.value || canTotpEnroll.va
 function clearFeedback(): void {
   message.value = ''
   errorText.value = ''
+  errorSource.value = null
 }
 
-function showStoreError(): void {
-  errorText.value = authErrorMessage(t, store.error?.code ?? 'UNKNOWN')
+function setError(text: string, source: 'password' | 'totp' | 'passkey'): void {
+  errorText.value = text
+  errorSource.value = source
+}
+
+function showStoreError(source: 'password' | 'totp' | 'passkey'): void {
+  setError(authErrorMessage(t, store.error?.code ?? 'UNKNOWN'), source)
 }
 
 function formatDate(value: string | null | undefined): string {
@@ -67,11 +74,11 @@ function formatDate(value: string | null | undefined): string {
 async function changePassword(): Promise<void> {
   clearFeedback()
   if (newPassword.value.length < effectiveMinPasswordLength.value) {
-    errorText.value = t('reset.tooShort', { min: effectiveMinPasswordLength.value })
+    setError(t('reset.tooShort', { min: effectiveMinPasswordLength.value }), 'password')
     return
   }
   if (newPassword.value !== confirmPassword.value) {
-    errorText.value = t('reset.passwordMismatch')
+    setError(t('reset.passwordMismatch'), 'password')
     return
   }
   busy.value = true
@@ -85,7 +92,7 @@ async function changePassword(): Promise<void> {
     confirmPassword.value = ''
     message.value = t('security.passwordChanged')
   } catch {
-    showStoreError()
+    showStoreError('password')
   } finally {
     busy.value = false
   }
@@ -96,7 +103,7 @@ async function loadTotp(): Promise<void> {
   try {
     totpFactors.value = await store.listTotpFactors()
   } catch {
-    showStoreError()
+    showStoreError('totp')
   }
 }
 
@@ -105,7 +112,7 @@ async function loadPasskeys(): Promise<void> {
   try {
     passkeys.value = await store.listPasskeys()
   } catch {
-    showStoreError()
+    showStoreError('passkey')
   }
 }
 
@@ -119,7 +126,7 @@ function startTotpEnrollment(): void {
     .then(result => {
       enrollment.value = result
     })
-    .catch(() => showStoreError())
+    .catch(() => showStoreError('totp'))
     .finally(() => {
       busy.value = false
     })
@@ -136,7 +143,7 @@ async function verifyTotpEnrollment(): Promise<void> {
   if (!enrollment.value) return
   const code = totpCode.value.trim()
   if (!code) {
-    errorText.value = t('login.otpRequired')
+    setError(t('login.otpRequired'), 'totp')
     return
   }
   busy.value = true
@@ -147,7 +154,7 @@ async function verifyTotpEnrollment(): Promise<void> {
     message.value = t('security.totpEnabled')
     await loadTotp()
   } catch {
-    showStoreError()
+    showStoreError('totp')
   } finally {
     busy.value = false
   }
@@ -161,7 +168,7 @@ async function disableTotp(factorId: string): Promise<void> {
     message.value = t('security.totpDisabled')
     await loadTotp()
   } catch {
-    showStoreError()
+    showStoreError('totp')
   } finally {
     busy.value = false
   }
@@ -176,7 +183,7 @@ async function addPasskey(): Promise<void> {
     message.value = t('security.passkeyAdded')
     await loadPasskeys()
   } catch {
-    showStoreError()
+    showStoreError('passkey')
   } finally {
     busy.value = false
   }
@@ -190,7 +197,7 @@ async function removePasskey(id: string): Promise<void> {
     message.value = t('security.passkeyRemoved')
     await loadPasskeys()
   } catch {
-    showStoreError()
+    showStoreError('passkey')
   } finally {
     busy.value = false
   }
@@ -362,6 +369,14 @@ onMounted(async () => {
             data-testid="totp-enable"
             @click="startTotpEnrollment"
           />
+          <div
+            v-if="errorText && errorSource === 'totp'"
+            class="text-negative text-body2 q-mt-sm"
+            role="alert"
+            data-testid="totp-error"
+          >
+            {{ errorText }}
+          </div>
         </template>
         <p v-else class="text-body2 text-grey-7">{{ t('security.totpManagedByBackend') }}</p>
       </section>
@@ -417,13 +432,21 @@ onMounted(async () => {
             type="submit"
             color="primary"
             no-caps
-            icon="passkey"
+            icon="fingerprint"
             :loading="busy"
             :disable="busy"
             :label="t('security.addPasskey')"
             data-testid="passkey-add"
           />
         </q-form>
+        <div
+          v-if="errorText && errorSource === 'passkey'"
+          class="text-negative text-body2 q-mt-sm"
+          role="alert"
+          data-testid="passkey-error"
+        >
+          {{ errorText }}
+        </div>
       </section>
       <q-separator class="q-my-lg" />
     </template>

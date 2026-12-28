@@ -218,6 +218,7 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
   const auth = client.auth
   let pendingFactorId: string | null = null
   let loginInFlight = false
+  let restoring = false
   let unsubscribeAuth: (() => void) | null = null
   const listeners = new Set<(session: AuthSession | null) => void>()
   const capabilities = (): AuthCapabilities => {
@@ -247,7 +248,7 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
       // con sessione `aal1` PRIMA che si possa verificare la presenza di un
       // fattore TOTP. Inoltrarlo farebbe credere al resto dell'app che il login
       // sia completo mentre serve ancora il codice.
-      if (loginInFlight) return
+      if (loginInFlight || restoring) return
       if (AUTH_EVENTS_WITH_SESSION.has(event) && session?.user) {
         const mapped = sessionFrom(session.user, session.expires_at)
         if (mapped) for (const listener of listeners) listener(mapped)
@@ -305,6 +306,36 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
       ensureAuthSubscription()
     },
     getSession: currentSession,
+    async restore() {
+      if (!auth.getSession) return null
+      restoring = true
+      try {
+        const { data, error } = await auth.getSession()
+        if (error) throw mapSupabaseError(error)
+        const session = data?.session
+        if (!session?.user) {
+          pendingFactorId = null
+          return null
+        }
+        const mapped = sessionFrom(session.user, session.expires_at)
+        if (!mapped) return null
+        const factors = await verifiedTotpFactors()
+        if (factors.length > 0) {
+          const level = await auth.mfa.getAuthenticatorAssuranceLevel()
+          if (level.error) throw mapSupabaseError(level.error)
+          if (level.data?.currentLevel !== 'aal2') {
+            // Sessione aal1 con TOTP attivo: all'avvio non è un login completo.
+            // Si resta in attesa del codice (anche dopo un reload della pagina).
+            pendingFactorId = factors[0]?.id ?? null
+            return { status: 'totp_required' }
+          }
+        }
+        pendingFactorId = null
+        return { status: 'authenticated', session: mapped }
+      } finally {
+        restoring = false
+      }
+    },
     async loginWithPassword({ email, password }) {
       loginInFlight = true
       try {
