@@ -5,7 +5,7 @@ Autenticazione condivisa per app **Quasar + Vue 3**: una sola interfaccia (login
 Obiettivo: correggere una volta sola i problemi di sicurezza e UX dell'autenticazione, pubblicare i pacchetti su npm e propagare le correzioni alle app tramite versione della dipendenza, senza riscrivere le pagine in ogni progetto.
 
 > **Stato (dicembre 2026)** — pubblicati su npmjs:
-> `@prinapo/auth-core` **0.2.0**, `@prinapo/auth-quasar` **0.2.0**, `@prinapo/auth-adapter-supabase` **0.2.0**, `@prinapo/auth-adapter-directus` **0.2.0**, `@prinapo/auth-capacitor` **0.1.0**, `@prinapo/directus-webauthn` **0.1.0**.
+> `@prinapo/auth-core` **0.2.1**, `@prinapo/auth-quasar` **0.2.1**, `@prinapo/auth-adapter-supabase` **0.2.1**, `@prinapo/auth-adapter-directus` **0.2.0**, `@prinapo/auth-capacitor` **0.1.0**, `@prinapo/directus-webauthn` **0.1.0**.
 > `maigret` è la prima app integrata; le altre sono da migrare (vedi [ROADMAP.md](./ROADMAP.md)).
 
 ## Pacchetti
@@ -275,6 +275,7 @@ Endpoint sotto `/webauthn`: `register/options`, `register/verify`, `login/option
 - `resetPassword` funziona con la sessione temporanea creata dal link di recovery (nessun token da passare);
 - `changePassword` non verifica la password attuale: Supabase può richiedere un login recente;
 - la registrazione richiede che in Supabase sia configurato il flusso email desiderato: con conferma disattivata restituisce una sessione, altrimenti `verification_required`;
+- al ripristino di una sessione `aal1` con TOTP attivo l'adapter restituisce `totp_required` (`restore()`): un reload durante `/mfa` non fa entrare senza secondo fattore;
 - TOTP, passkey, MFA e RLS restano quelli del progetto Supabase.
 
 ## Demo
