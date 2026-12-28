@@ -290,6 +290,8 @@ describe('Supabase adapter', () => {
       status: 'authenticated',
       session: { user: { id: 'u1' } },
     })
+    // Sessione già aal2: inutile interrogare la rete per i fattori.
+    expect(auth.mfa.listFactors).not.toHaveBeenCalled()
 
     const { client: clientNoMfa, auth: authNoMfa } = fakeAuth()
     const adapterNoMfa = createSupabaseAdapter({ client: clientNoMfa })
@@ -297,6 +299,26 @@ describe('Supabase adapter', () => {
 
     vi.mocked(authNoMfa.getSession).mockResolvedValue({ data: { session: null }, error: null })
     await expect(adapterNoMfa.restore?.()).resolves.toBeNull()
+  })
+
+  it('restore offline o con listFactors lento: non perde la sessione e non blocca il boot', async () => {
+    // Rete assente: listFactors fallisce.
+    const { client, auth } = fakeAuth()
+    vi.mocked(auth.mfa.listFactors).mockRejectedValueOnce(new Error('Failed to fetch'))
+    const adapter = createSupabaseAdapter({ client })
+    await expect(adapter.restore?.()).resolves.toMatchObject({
+      status: 'authenticated',
+      session: { user: { id: 'u1' } },
+    })
+
+    // Rete appesa: il timeout mfaTimeoutMs sblocca il restore.
+    const { client: clientSlow, auth: authSlow } = fakeAuth()
+    vi.mocked(authSlow.mfa.listFactors).mockImplementationOnce(() => new Promise(() => {}))
+    const timeoutAdapter = createSupabaseAdapter({ client: clientSlow, mfaTimeoutMs: 15 })
+    await expect(timeoutAdapter.restore?.()).resolves.toMatchObject({
+      status: 'authenticated',
+      session: { user: { id: 'u1' } },
+    })
   })
 
   it('passkey: login, elenco, registrazione, rimozione', async () => {

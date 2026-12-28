@@ -106,6 +106,27 @@ export interface SupabaseAdapterOptions {
   client: SupabaseClientLike
   /** Base per i link di reset password (es. https://app.example.org/#/reset-password). */
   resetRedirectTo?: string
+  /** Timeout (ms) del controllo fattori MFA in `restore()`: oltre, si prosegue con la sessione locale. */
+  mfaTimeoutMs?: number
+}
+
+const DEFAULT_MFA_TIMEOUT_MS = 1500
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  if (!Number.isFinite(ms) || ms <= 0) return promise
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('mfa check timeout')), ms)
+    promise.then(
+      value => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      error => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
 }
 
 function mapUser(user: SupabaseUserLike | null | undefined): AuthUser | null {
@@ -216,6 +237,7 @@ const AUTH_EVENTS_WITH_SESSION = new Set(['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_
 export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdapter {
   const client = options.client
   const auth = client.auth
+  const mfaTimeoutMs = options.mfaTimeoutMs ?? DEFAULT_MFA_TIMEOUT_MS
   let pendingFactorId: string | null = null
   let loginInFlight = false
   let restoring = false
@@ -319,11 +341,37 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
         }
         const mapped = sessionFrom(session.user, session.expires_at)
         if (!mapped) return null
-        const factors = await verifiedTotpFactors()
+        // Livello locale (claim JWT + fattori nella sessione): nessuna rete.
+        let level: SupabaseResponse<{ currentLevel?: string | null; nextLevel?: string | null }> | null = null
+        try {
+          level = await auth.mfa.getAuthenticatorAssuranceLevel()
+        } catch {
+          level = null
+        }
+        if (level && !level.error && level.data?.currentLevel === 'aal2') {
+          pendingFactorId = null
+          return { status: 'authenticated', session: mapped }
+        }
+        let factors: Array<{ id: string; friendlyName?: string | null; createdAt?: string | null }>
+        try {
+          factors = await withTimeout(verifiedTotpFactors(), mfaTimeoutMs)
+        } catch {
+          // Controllo fattori non disponibile (rete assente/lenta o timeout):
+          // non bloccare il boot e non buttare la sessione locale. Il server
+          // continua comunque a richiedere aal2 per le operazioni protette.
+          pendingFactorId = null
+          return { status: 'authenticated', session: mapped }
+        }
         if (factors.length > 0) {
-          const level = await auth.mfa.getAuthenticatorAssuranceLevel()
-          if (level.error) throw mapSupabaseError(level.error)
-          if (level.data?.currentLevel !== 'aal2') {
+          if (!level) {
+            try {
+              level = await auth.mfa.getAuthenticatorAssuranceLevel()
+            } catch {
+              level = null
+            }
+          }
+          if (level?.error) throw mapSupabaseError(level.error)
+          if (level?.data?.currentLevel !== 'aal2') {
             // Sessione aal1 con TOTP attivo: all'avvio non è un login completo.
             // Si resta in attesa del codice (anche dopo un reload della pagina).
             pendingFactorId = factors[0]?.id ?? null
