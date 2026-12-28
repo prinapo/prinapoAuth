@@ -15,8 +15,9 @@
 
 - [x] Pubblicare `0.1.0` su GitHub Packages (workflow release, tag `v0.1.0`).
 - [ ] Pubblicare `0.1.0` su npmjs: aggiungere il secret `NPM_TOKEN` (granular token con **Bypass two-factor authentication** e permesso _Read and write (publish and stage)_), poi lanciare il workflow Release su `main`.
-- [x] `auth-core`/`auth-quasar`/`auth-adapter-supabase` 0.2.1, `auth-adapter-directus` 0.2.0, nuovo `@prinapo/auth-capacitor` 0.1.0.
+- [x] `auth-core`/`auth-quasar` 0.2.1, `auth-adapter-supabase` 0.2.2, `auth-adapter-directus` 0.2.0, nuovo `@prinapo/auth-capacitor` 0.1.0.
 - [x] Fix TOTP al reload (`restore()`), icona fingerprint e feedback inline passkey, 92 test unitari/componenti (login TOTP, register, passkey, password field).
+- [x] `restore()` resiliente offline/timeout sul controllo MFA (0.2.2), sessione locale preservata, 93 test.
 - [x] Registrazione (`PrinapoRegisterCard` + `adapter.register`), mappatura errori GoTrue completa, `cancelPendingAuth`, `passwordPolicy` condivisa, sblocco biometrico locale estratto in `@prinapo/auth-capacitor`.
 - [ ] Test E2E della demo contro Directus 11 (Docker) e Supabase locale (Playwright).
 - [ ] Test di integrazione WebAuthn con autenticatore virtuale Chromium (login discoverable, registrazione, replay challenge).
