@@ -26,6 +26,15 @@
 - [ ] Migrazione pilot di `volontari`: sostituire `src/stores/auth.store.js`, `src/services/session.js`, `src/services/api.js` e le pagine Login/Reset/ChangePassword/Impostazioni sicurezza.
 - [ ] Documentare la CSP consigliata per le app.
 
+## 0.3.0 — Macchina a stati e flussi di login (fatto)
+
+- [x] Macchina a stati `@xstate/fsm` in `auth-core` (fasi `initializing`, `anonymous`, `pending_verification`, `awaiting_totp_login`, `awaiting_totp_restore`, `authenticated`) + test matrice stati × eventi.
+- [x] `pendingIdentity` e `pendingOrigin` nello stato; `AuthLoginResult` con `identity` opzionale.
+- [x] `cancelPendingAuth()` asincrono che chiude davvero la sessione locale (`signOut({ scope: 'local' })` Supabase; clear sessione/pending Directus); eventi provider ignorati durante TOTP in sospeso.
+- [x] `PrinapoLoginCard`: conferma “Accesso in sospeso” per TOTP ripristinato con Continua / Cambia account e “Torna indietro” asincrono.
+- [x] Documento [`docs/auth-flows.md`](./docs/auth-flows.md) con albero decisionale, transizioni e politiche UX/sicurezza.
+- [x] Pubblicazione `auth-core`/`auth-quasar`/`auth-adapter-supabase` 0.3.0 e `auth-adapter-directus` 0.2.1.
+
 ## 0.3.0 — Adozione Directus
 
 - [ ] `banco`: installare `@prinapo/directus-webauthn`, rimuovere il WebAuthn custom da `banco-api`, sostituire le pagine auth; valutare TOTP per admin.

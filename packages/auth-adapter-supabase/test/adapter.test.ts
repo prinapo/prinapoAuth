@@ -108,7 +108,7 @@ describe('Supabase adapter', () => {
     })
     const adapter = createSupabaseAdapter({ client })
     const first = await adapter.loginWithPassword({ email: 'collezionista@example.org', password: 'pw' })
-    expect(first).toEqual({ status: 'totp_required' })
+    expect(first).toMatchObject({ status: 'totp_required', identity: 'collezionista@example.org' })
     expect(auth.mfa.challenge).not.toHaveBeenCalled()
     const second = await adapter.submitTotp?.({ code: '123456' })
     expect(auth.mfa.challenge).toHaveBeenCalledWith({ factorId: 'f1' })
@@ -156,8 +156,18 @@ describe('Supabase adapter', () => {
 
     const result = await adapter.loginWithPassword({ email: 'collezionista@example.org', password: 'pw' })
 
-    expect(result).toEqual({ status: 'totp_required' })
+    expect(result).toMatchObject({ status: 'totp_required', identity: 'collezionista@example.org' })
     expect(listener).not.toHaveBeenCalled()
+
+    // Anche dopo il login parziale, mentre il TOTP è in sospeso, un refresh
+    // del token aal1 non deve inoltrare una sessione (bypass del 2° fattore).
+    const emitAuth = authListener as unknown as (event: string, nextSession: SupabaseSessionLike | null) => void
+    emitAuth('TOKEN_REFRESHED', session)
+    emitAuth('SIGNED_IN', session)
+    expect(listener).not.toHaveBeenCalled()
+
+    await adapter.cancelPendingAuth?.()
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
   })
 
   it('durante il login non emette il SIGNED_IN intermedio (nessun doppio evento)', async () => {
@@ -214,7 +224,7 @@ describe('Supabase adapter', () => {
 
     vi.mocked(auth.signUp).mockResolvedValue({ data: { user, session: null }, error: null })
     const pending = await adapter.register?.({ email: 'altro@example.org', password: 'Password-lunga-2026!' })
-    expect(pending).toEqual({ status: 'verification_required' })
+    expect(pending).toEqual({ status: 'verification_required', identity: 'altro@example.org' })
   })
 
   it('mappa errori di registrazione e account', () => {
@@ -240,7 +250,8 @@ describe('Supabase adapter', () => {
     })
     const adapter = createSupabaseAdapter({ client })
     await adapter.loginWithPassword({ email: 'a@b.it', password: 'pw' })
-    adapter.cancelPendingAuth?.()
+    await adapter.cancelPendingAuth?.()
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
     await expect(adapter.submitTotp?.({ code: '123456' })).rejects.toMatchObject({ code: 'TOTP_INVALID' })
     expect(auth.mfa.challenge).not.toHaveBeenCalled()
   })
@@ -266,7 +277,10 @@ describe('Supabase adapter', () => {
     const listener = vi.fn()
     adapter.onAuthStateChange?.(listener)
 
-    await expect(adapter.restore?.()).resolves.toEqual({ status: 'totp_required' })
+    await expect(adapter.restore?.()).resolves.toEqual({
+      status: 'totp_required',
+      identity: 'collezionista@example.org',
+    })
     expect(listener).not.toHaveBeenCalled()
 
     // Dopo il restore il fattore è in sospeso: il codice completa il login.

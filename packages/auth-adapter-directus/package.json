@@ -1,6 +1,6 @@
 {
   "name": "@prinapo/auth-adapter-directus",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Adapter Directus per Prinapo Auth: sessione cookie httpOnly, TOTP, reset password, passkey",
   "type": "module",
   "license": "MIT",

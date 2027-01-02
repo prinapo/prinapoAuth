@@ -4,7 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { Quasar } from 'quasar'
 import { AuthError, type AuthAdapter, type AuthCapabilities, type AuthSession } from '@prinapo/auth-core'
-import { configureAuth } from '../src/store'
+import { configureAuth, useAuthStore } from '../src/store'
 import { setAuthLocale } from '../src/i18n'
 import AccountSecurity from '../src/components/AccountSecurity.vue'
 import AuthLoginCard from '../src/components/AuthLoginCard.vue'
@@ -49,11 +49,13 @@ function fakeAdapter(overrides: Partial<AuthAdapter> = {}): AuthAdapter {
   }
 }
 
-function prepare(overrides: Partial<AuthAdapter> = {}) {
+async function prepare(overrides: Partial<AuthAdapter> = {}) {
   setActivePinia(createPinia())
   setAuthLocale('it')
   const adapter = fakeAdapter(overrides)
   configureAuth({ adapter, locale: 'it', autoInit: false })
+  const store = useAuthStore()
+  await store.controller.init()
   return adapter
 }
 
@@ -91,7 +93,7 @@ describe('AccountSecurity — passkey', () => {
     const registerPasskey = vi.fn(async () => {
       throw new AuthError('PASSKEY_CANCELLED', 'annullata')
     })
-    const adapter = prepare({ registerPasskey })
+    const adapter = await prepare({ registerPasskey })
     const wrapper = mountComponent(AccountSecurity, { showLogout: false })
     await flushPromises()
 
@@ -118,7 +120,7 @@ describe('AccountSecurity — passkey', () => {
       passkeys = [{ id: 'pk1', label: 'Telefono', createdAt: '2026-01-02T00:00:00.000Z', lastUsedAt: null }]
       return passkeys[0]!
     })
-    prepare({
+    await prepare({
       registerPasskey,
       listPasskeys: vi.fn(async () => passkeys),
     })
@@ -138,7 +140,7 @@ describe('AccountSecurity — passkey', () => {
 describe('AuthLoginCard — flusso TOTP', () => {
   it('dopo password + TOTP richiesto mostra lo step OTP e completa il login', async () => {
     const submitTotp = vi.fn(async () => ({ status: 'authenticated' as const, session }))
-    const adapter = prepare({
+    const adapter = await prepare({
       loginWithPassword: vi.fn(async () => ({ status: 'totp_required' as const })),
       submitTotp,
     })
@@ -161,9 +163,54 @@ describe('AuthLoginCard — flusso TOTP', () => {
     expect(wrapper.emitted('authenticated')).toBeTruthy()
   })
 
+  it('TOTP ripristinato: chiede conferma prima del codice e permette di cambiare account', async () => {
+    const cancelPendingAuth = vi.fn(async () => undefined)
+    await prepare({
+      restore: vi.fn(async () => ({
+        status: 'totp_required' as const,
+        identity: 'anna@example.org',
+      })),
+      cancelPendingAuth,
+    })
+    const wrapper = mountComponent(AuthLoginCard)
+    await flushPromises()
+
+    // Non mostra direttamente il campo OTP: prima la conferma.
+    expect(wrapper.find('[data-testid="login-resume"]').exists()).toBe(true)
+    expect(inputField(wrapper, 'login-otp').exists()).toBe(false)
+    expect(wrapper.text()).toContain('anna@example.org')
+
+    await wrapper.find('[data-testid="login-resume-confirm"]').trigger('click')
+    await flushPromises()
+    expect(inputField(wrapper, 'login-otp').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="login-back"]').trigger('click')
+    await flushPromises()
+    expect(cancelPendingAuth).toHaveBeenCalledTimes(1)
+    expect(inputField(wrapper, 'login-email').exists()).toBe(true)
+  })
+
+  it('TOTP ripristinato: Cambia account annulla la sessione in sospeso', async () => {
+    const cancelPendingAuth = vi.fn(async () => undefined)
+    await prepare({
+      restore: vi.fn(async () => ({
+        status: 'totp_required' as const,
+        identity: 'anna@example.org',
+      })),
+      cancelPendingAuth,
+    })
+    const wrapper = mountComponent(AuthLoginCard)
+    await flushPromises()
+    await wrapper.find('[data-testid="login-change-account"]').trigger('click')
+    await flushPromises()
+    expect(cancelPendingAuth).toHaveBeenCalledTimes(1)
+    expect(inputField(wrapper, 'login-email').exists()).toBe(true)
+    expect((inputField(wrapper, 'login-email').element as HTMLInputElement).value).toBe('')
+  })
+
   it("il pulsante indietro annulla anche il login in sospeso nell'adapter", async () => {
     const cancelPendingAuth = vi.fn()
-    prepare({
+    await prepare({
       loginWithPassword: vi.fn(async () => ({ status: 'totp_required' as const })),
       cancelPendingAuth,
     })
@@ -186,7 +233,7 @@ describe('AuthLoginCard — flusso TOTP', () => {
 describe('RegisterCard', () => {
   it("invia nome, email, password e displayName all'adapter", async () => {
     const register = vi.fn(async () => ({ status: 'authenticated' as const, session }))
-    prepare({ register })
+    await prepare({ register })
     const wrapper = mountComponent(RegisterCard)
 
     await inputField(wrapper, 'register-name').setValue('Anna Rossi')
@@ -205,7 +252,7 @@ describe('RegisterCard', () => {
   })
 
   it('con verifica email richiesta mostra il messaggio dedicato', async () => {
-    prepare({ register: vi.fn(async () => ({ status: 'verification_required' as const })) })
+    await prepare({ register: vi.fn(async () => ({ status: 'verification_required' as const })) })
     const wrapper = mountComponent(RegisterCard)
 
     await inputField(wrapper, 'register-name').setValue('Anna Rossi')
@@ -220,7 +267,7 @@ describe('RegisterCard', () => {
 
   it("password troppo corta: errore locale senza chiamare l'adapter", async () => {
     const register = vi.fn()
-    prepare({ register })
+    await prepare({ register })
     const wrapper = mountComponent(RegisterCard)
 
     await inputField(wrapper, 'register-name').setValue('Anna Rossi')

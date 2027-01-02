@@ -44,7 +44,7 @@ export interface SupabaseAuthLike {
     password: string
     options?: { data?: Record<string, unknown> }
   }): Promise<SupabaseResponse<{ user?: SupabaseUserLike | null; session?: SupabaseSessionLike | null } | null>>
-  signOut(): Promise<{ error: SupabaseAuthErrorLike | null }>
+  signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: SupabaseAuthErrorLike | null }>
   getSession(): Promise<SupabaseResponse<{ session: SupabaseSessionLike | null }>>
   refreshSession(): Promise<SupabaseResponse<{ session: SupabaseSessionLike | null }>>
   onAuthStateChange(callback: (event: string, session: SupabaseSessionLike | null) => void): {
@@ -269,8 +269,10 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
       // Durante un login email/password o passkey supabase-js emette SIGNED_IN
       // con sessione `aal1` PRIMA che si possa verificare la presenza di un
       // fattore TOTP. Inoltrarlo farebbe credere al resto dell'app che il login
-      // sia completo mentre serve ancora il codice.
-      if (loginInFlight || restoring) return
+      // sia completo mentre serve ancora il codice. Lo stesso vale mentre un
+      // fattore TOTP è in sospeso (refresh del token aal1): solo submitTotp
+      // può completare l'accesso.
+      if (loginInFlight || restoring || pendingFactorId) return
       if (AUTH_EVENTS_WITH_SESSION.has(event) && session?.user) {
         const mapped = sessionFrom(session.user, session.expires_at)
         if (mapped) for (const listener of listeners) listener(mapped)
@@ -312,7 +314,7 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
       if (level.error) throw mapSupabaseError(level.error)
       if (level.data?.currentLevel !== 'aal2') {
         pendingFactorId = factors[0]?.id ?? null
-        return { status: 'totp_required' }
+        return { status: 'totp_required', identity: session?.user?.email ?? null }
       }
     }
     pendingFactorId = null
@@ -375,7 +377,7 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
             // Sessione aal1 con TOTP attivo: all'avvio non è un login completo.
             // Si resta in attesa del codice (anche dopo un reload della pagina).
             pendingFactorId = factors[0]?.id ?? null
-            return { status: 'totp_required' }
+            return { status: 'totp_required', identity: mapped.user?.email ?? null }
           }
         }
         pendingFactorId = null
@@ -407,7 +409,7 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
         if (!mapped) throw new AuthError('INVALID_TOKEN', 'Sessione Supabase non disponibile dopo la registrazione')
         return { status: 'authenticated', session: mapped }
       }
-      return { status: 'verification_required' }
+      return { status: 'verification_required', identity: email }
     },
     async submitTotp({ code }) {
       if (!pendingFactorId) throw new AuthError('TOTP_INVALID', 'Nessun accesso TOTP in sospeso')
@@ -458,8 +460,17 @@ export function createSupabaseAdapter(options: SupabaseAdapterOptions): AuthAdap
       const { error } = await auth.signOut()
       if (error) throw mapSupabaseError(error)
     },
-    cancelPendingAuth() {
+    async cancelPendingAuth() {
       pendingFactorId = null
+      // La sessione aal1 creata dal login parziale è già persistita da
+      // supabase-js: va rimossa in locale, altrimenti al reload `restore()`
+      // ritroverebbe lo stesso pending TOTP (vicolo cieco / cambio account
+      // impossibile). scope local non revoca le altre sessioni dell'utente.
+      try {
+        await auth.signOut({ scope: 'local' })
+      } catch {
+        // La cancellazione del pending non deve fallire per un errore locale.
+      }
     },
     async listPasskeys() {
       if (!auth.passkey) throw new AuthError('UNSUPPORTED', 'Passkey non supportate')

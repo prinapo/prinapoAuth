@@ -1,4 +1,6 @@
 import { AuthError, isAuthError, toAuthError, unsupported } from './errors'
+import { AUTH_EVENTS, AUTH_PHASES, isTotpPhase, transitionAuthPhase } from './machine'
+import type { AuthEventType, AuthPhase } from './machine'
 import type {
   AuthAdapter,
   AuthControllerState,
@@ -6,6 +8,7 @@ import type {
   AuthSession,
   AuthUser,
   PasskeyInfo,
+  PendingTotpOrigin,
   TotpEnrollment,
   TotpFactor,
 } from './types'
@@ -35,18 +38,32 @@ export interface AuthController {
   destroy(): void
 }
 
+interface CompleteLoginOptions {
+  origin?: PendingTotpOrigin
+  identity?: string | null
+  authenticatedEvent?: AuthEventType
+  totpRequiredEvent?: AuthEventType
+  verificationEvent?: AuthEventType
+}
+
 /**
  * Controller framework-agnostico: possiede lo stato osservabile e orchestra
- * l'adapter. Non conosce Vue, Pinia, Quasar né token.
+ * l'adapter. La fase di sessione è validata dalla macchina @xstate/fsm in
+ * `machine.ts`; qui restano solo I/O, adapter e campi ortogonali
+ * (`loading`, `error`). Non conosce Vue, Pinia, Quasar né token.
  */
 export function createAuthController(adapter: AuthAdapter, options: { autoInit?: boolean } = {}): AuthController {
+  let phase: AuthPhase = AUTH_PHASES.Initializing
   let state: AuthControllerState = {
     status: 'loading',
+    phase,
     user: null,
     session: null,
     capabilities: adapter.capabilities(),
     initialized: false,
     pendingTotp: false,
+    pendingIdentity: null,
+    pendingOrigin: null,
     pendingVerification: false,
     loading: false,
     error: null,
@@ -62,31 +79,108 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
   }
 
   function patch(next: Partial<AuthControllerState>): void {
-    state = { ...state, ...next, capabilities: adapter.capabilities() }
+    state = { ...state, ...next, phase, capabilities: adapter.capabilities() }
     emit()
   }
 
-  function applySession(session: AuthSession | null, extra: Partial<AuthControllerState> = {}): void {
-    if (session) {
-      patch({
-        status: 'authenticated',
-        session,
-        user: session.user,
-        pendingTotp: false,
-        pendingVerification: false,
-        error: null,
-        ...extra,
-      })
-    } else {
-      patch({
-        status: 'anonymous',
-        session: null,
-        user: null,
-        pendingTotp: false,
-        pendingVerification: false,
-        ...extra,
-      })
+  function fieldsForPhase(
+    nextPhase: AuthPhase,
+    session: AuthSession | null,
+    pendingIdentity: string | null,
+  ): Partial<AuthControllerState> {
+    switch (nextPhase) {
+      case AUTH_PHASES.Initializing:
+        return {
+          status: 'loading',
+          initialized: false,
+          user: null,
+          session: null,
+          pendingTotp: false,
+          pendingVerification: false,
+          pendingIdentity: null,
+          pendingOrigin: null,
+        }
+      case AUTH_PHASES.Anonymous:
+        return {
+          status: 'anonymous',
+          initialized: true,
+          user: null,
+          session: null,
+          pendingTotp: false,
+          pendingVerification: false,
+          pendingIdentity: null,
+          pendingOrigin: null,
+        }
+      case AUTH_PHASES.PendingVerification:
+        return {
+          status: 'anonymous',
+          initialized: true,
+          user: null,
+          session: null,
+          pendingTotp: false,
+          pendingVerification: true,
+          pendingIdentity,
+          pendingOrigin: null,
+        }
+      case AUTH_PHASES.AwaitingTotpLogin:
+        return {
+          status: 'anonymous',
+          initialized: true,
+          user: null,
+          session: null,
+          pendingTotp: true,
+          pendingVerification: false,
+          pendingIdentity,
+          pendingOrigin: 'login',
+        }
+      case AUTH_PHASES.AwaitingTotpRestore:
+        return {
+          status: 'anonymous',
+          initialized: true,
+          user: null,
+          session: null,
+          pendingTotp: true,
+          pendingVerification: false,
+          pendingIdentity,
+          pendingOrigin: 'restore',
+        }
+      case AUTH_PHASES.Authenticated:
+        return {
+          status: 'authenticated',
+          initialized: true,
+          user: session?.user ?? null,
+          session,
+          pendingTotp: false,
+          pendingVerification: false,
+          pendingIdentity: null,
+          pendingOrigin: null,
+        }
     }
+  }
+
+  /**
+   * Applica un evento alla macchina. Se l'evento non è dichiarato per la fase
+   * corrente viene ignorato e ritorna false (nessuno stato impossibile).
+   */
+  function applyEvent(
+    event: AuthEventType,
+    opts: {
+      session?: AuthSession | null
+      pendingIdentity?: string | null
+      extra?: Partial<AuthControllerState>
+    } = {},
+  ): boolean {
+    const transition = transitionAuthPhase(phase, event)
+    if (!transition.allowed) return false
+    const nextSession = transition.phase === AUTH_PHASES.Authenticated ? (opts.session ?? state.session) : null
+    const keepsIdentity = transition.phase === AUTH_PHASES.PendingVerification || isTotpPhase(transition.phase)
+    const nextIdentity = keepsIdentity ? (opts.pendingIdentity ?? state.pendingIdentity ?? null) : null
+    phase = transition.phase
+    patch({
+      ...fieldsForPhase(phase, nextSession, nextIdentity),
+      ...(opts.extra ?? {}),
+    })
+    return true
   }
 
   function setError(error: unknown): AuthError {
@@ -115,53 +209,105 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         if (!unsubscribeAdapter && adapter.onAuthStateChange) {
           unsubscribeAdapter = adapter.onAuthStateChange(session => {
             if (destroyed) return
-            applySession(session)
+            if (session) {
+              // Durante un TOTP in sospeso gli eventi di sessione del provider
+              // (es. refresh di token aal1) non devono autenticare: solo
+              // submitTotp porta ad authenticated da questa fase.
+              if (isTotpPhase(phase)) return
+              applyEvent(AUTH_EVENTS.SessionActive, {
+                session,
+                extra: { initialized: true, loading: false, error: null },
+              })
+            } else if (phase !== AUTH_PHASES.Initializing) {
+              applyEvent(AUTH_EVENTS.SessionExpired, {
+                extra: { initialized: true, loading: false },
+              })
+            }
           })
         }
         if (adapter.restore) {
           const restored = await adapter.restore()
-          if (restored) await completeLogin(restored)
-          else applySession(null, { initialized: true, loading: false })
+          if (restored) {
+            await completeLogin(restored, {
+              origin: 'restore',
+              authenticatedEvent: AUTH_EVENTS.RestoreAuthenticated,
+              totpRequiredEvent: AUTH_EVENTS.RestorePendingTotp,
+              verificationEvent: AUTH_EVENTS.RestoreNone,
+            })
+          } else {
+            applyEvent(AUTH_EVENTS.RestoreNone, {
+              extra: { initialized: true, loading: false },
+            })
+          }
         } else {
           const session = await adapter.getSession()
-          applySession(session, { initialized: true, loading: false })
+          if (session) {
+            applyEvent(AUTH_EVENTS.RestoreAuthenticated, {
+              session,
+              extra: { initialized: true, loading: false },
+            })
+          } else {
+            applyEvent(AUTH_EVENTS.RestoreNone, {
+              extra: { initialized: true, loading: false },
+            })
+          }
         }
       } catch (error) {
         const authError = isAuthError(error) ? error : toAuthError(error)
-        patch({ status: 'anonymous', session: null, user: null, initialized: true, loading: false, error: authError })
+        applyEvent(AUTH_EVENTS.RestoreFailed, {
+          extra: { initialized: true, loading: false, error: authError },
+        })
       }
     })()
     return initPromise
   }
 
-  async function completeLogin(result: AuthLoginResult): Promise<AuthLoginResult> {
+  function isLoginPhaseAllowed(): boolean {
+    return (
+      transitionAuthPhase(phase, AUTH_EVENTS.LoginSuccess).allowed ||
+      transitionAuthPhase(phase, AUTH_EVENTS.LoginTotpRequired).allowed
+    )
+  }
+
+  async function completeLogin(result: AuthLoginResult, opts: CompleteLoginOptions = {}): Promise<AuthLoginResult> {
     if (result.status === 'totp_required') {
-      patch({
-        pendingTotp: true,
-        pendingVerification: false,
-        status: 'anonymous',
-        session: null,
-        user: null,
-        initialized: true,
-        loading: false,
-        error: null,
+      const identity = result.identity ?? opts.identity ?? state.pendingIdentity ?? null
+      if (isTotpPhase(phase)) {
+        // Ancora in attesa (es. codice errato o nuovo challenge): aggiorna
+        // solo l'identità nota, senza cambiare fase.
+        patch({ pendingIdentity: identity, loading: false, error: null })
+        return result
+      }
+      const event =
+        opts.totpRequiredEvent ??
+        (opts.origin === 'restore' ? AUTH_EVENTS.RestorePendingTotp : AUTH_EVENTS.LoginTotpRequired)
+      const applied = applyEvent(event, {
+        pendingIdentity: identity,
+        extra: { initialized: true, loading: false, error: null },
       })
+      if (!applied) {
+        patch({ pendingIdentity: identity, loading: false, error: null })
+      }
       return result
     }
     if (result.status === 'verification_required') {
-      patch({
-        pendingTotp: false,
-        pendingVerification: true,
-        status: 'anonymous',
-        session: null,
-        user: null,
-        initialized: true,
-        loading: false,
-        error: null,
+      const identity = result.identity ?? opts.identity ?? null
+      applyEvent(opts.verificationEvent ?? AUTH_EVENTS.RegisterVerificationRequired, {
+        pendingIdentity: identity,
+        extra: { initialized: true, loading: false, error: null },
       })
       return result
     }
-    applySession(result.session, { initialized: true, loading: false })
+    const event = opts.authenticatedEvent ?? AUTH_EVENTS.LoginSuccess
+    const applied = applyEvent(event, {
+      session: result.session,
+      extra: { initialized: true, loading: false, error: null },
+    })
+    if (!applied) {
+      // Fallback di sicurezza: un risultato authenticated valido non deve
+      // lasciare lo store in uno stato incoerente.
+      throw new AuthError('UNKNOWN', `Transizione di autenticazione non valida dalla fase ${phase}`)
+    }
     return result
   }
 
@@ -174,44 +320,85 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
     init,
     loginWithPassword(email, password) {
       return wrap(async () => {
+        if (!isLoginPhaseAllowed()) {
+          throw new AuthError(
+            'FORBIDDEN',
+            'Completare o annullare il login in sospeso prima di accedere con un altro account',
+          )
+        }
         const result = await adapter.loginWithPassword({ email, password })
-        return completeLogin(result)
+        return completeLogin(result, {
+          origin: 'login',
+          identity: email,
+          authenticatedEvent: AUTH_EVENTS.LoginSuccess,
+          totpRequiredEvent: AUTH_EVENTS.LoginTotpRequired,
+        })
       })
     },
     register(input) {
       return wrap(async () => {
         if (!adapter.register || !adapter.capabilities().registration) throw unsupported('registration')
         const result = await adapter.register(input)
-        return completeLogin(result)
+        return completeLogin(result, {
+          origin: 'login',
+          identity: input.email,
+          authenticatedEvent: AUTH_EVENTS.LoginSuccess,
+          totpRequiredEvent: AUTH_EVENTS.LoginTotpRequired,
+          verificationEvent: AUTH_EVENTS.RegisterVerificationRequired,
+        })
       })
     },
     submitTotp(code) {
       return wrap(async () => {
         if (!adapter.submitTotp) throw unsupported('TOTP')
-        if (!state.pendingTotp) throw new AuthError('TOTP_INVALID', 'Nessun accesso TOTP in sospeso')
+        if (!state.pendingTotp || !isTotpPhase(phase)) {
+          throw new AuthError('TOTP_INVALID', 'Nessun accesso TOTP in sospeso')
+        }
         const result = await adapter.submitTotp({ code })
-        return completeLogin(result)
+        return completeLogin(result, {
+          origin: state.pendingOrigin ?? 'login',
+          identity: state.pendingIdentity,
+          authenticatedEvent: AUTH_EVENTS.TotpSuccess,
+          totpRequiredEvent:
+            phase === AUTH_PHASES.AwaitingTotpRestore ? AUTH_EVENTS.RestorePendingTotp : AUTH_EVENTS.LoginTotpRequired,
+        })
       })
     },
     async cancelTotp() {
+      if (!state.pendingTotp && !state.pendingVerification) return
       try {
         await adapter.cancelPendingAuth?.()
       } finally {
-        patch({ pendingTotp: false, pendingVerification: false, error: null })
+        applyEvent(AUTH_EVENTS.CancelPending, { extra: { error: null, loading: false } })
       }
     },
     loginWithPasskey(input) {
       return wrap(async () => {
         if (!adapter.loginWithPasskey || !adapter.capabilities().passkeyLogin) throw unsupported('passkey')
+        if (!isLoginPhaseAllowed()) {
+          throw new AuthError(
+            'FORBIDDEN',
+            'Completare o annullare il login in sospeso prima di accedere con un altro account',
+          )
+        }
         const result = await adapter.loginWithPasskey(input)
-        return completeLogin(result)
+        return completeLogin(result, {
+          origin: 'login',
+          identity: input?.email ?? null,
+          authenticatedEvent: AUTH_EVENTS.LoginSuccess,
+          totpRequiredEvent: AUTH_EVENTS.LoginTotpRequired,
+        })
       })
     },
     refresh() {
       return wrap(async () => {
         if (!adapter.refresh) throw unsupported('refresh')
         const session = await adapter.refresh()
-        applySession(session, { loading: false })
+        if (session) {
+          applyEvent(AUTH_EVENTS.SessionActive, { session, extra: { loading: false } })
+        } else if (phase !== AUTH_PHASES.Anonymous && phase !== AUTH_PHASES.Initializing) {
+          applyEvent(AUTH_EVENTS.SessionExpired, { extra: { loading: false } })
+        }
         return session
       })
     },
@@ -220,7 +407,7 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
         try {
           await adapter.logout()
         } finally {
-          applySession(null, { loading: false, error: null })
+          applyEvent(AUTH_EVENTS.Logout, { extra: { loading: false, error: null } })
         }
       })
     },
@@ -259,7 +446,8 @@ export function createAuthController(adapter: AuthAdapter, options: { autoInit?:
     },
     verifyTotpEnrollment(input) {
       return wrap(async () => {
-        if (!adapter.verifyTotpEnrollment) throw unsupported('TOTP enrollment')
+        if (!adapter.verifyTotpEnrollment || !adapter.capabilities().totpEnrollment)
+          throw unsupported('TOTP enrollment')
         return adapter.verifyTotpEnrollment(input)
       })
     },

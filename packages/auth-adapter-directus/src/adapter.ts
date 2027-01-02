@@ -499,14 +499,14 @@ export function createDirectusAdapter(options: DirectusAdapterOptions): Directus
     async loginWithPassword({ email, password }) {
       pendingCredentials = { email, password }
       const result = await performLogin(email, password)
-      if ('totpRequired' in result) return { status: 'totp_required' }
+      if ('totpRequired' in result) return { status: 'totp_required', identity: email }
       pendingCredentials = null
       return completeLogin()
     },
     async submitTotp({ code }) {
       if (!pendingCredentials) throw new AuthError('TOTP_INVALID', 'Nessun accesso TOTP in sospeso')
       const result = await performLogin(pendingCredentials.email, pendingCredentials.password, code)
-      if ('totpRequired' in result) return { status: 'totp_required' }
+      if ('totpRequired' in result) return { status: 'totp_required', identity: pendingCredentials?.email ?? null }
       pendingCredentials = null
       return completeLogin()
     },
@@ -572,8 +572,12 @@ export function createDirectusAdapter(options: DirectusAdapterOptions): Directus
         notify(null)
       }
     },
-    cancelPendingAuth() {
+    async cancelPendingAuth() {
       pendingCredentials = null
+      // Nessuna sessione completa è stata emessa, ma se un cookie/token
+      // parziale fosse rimasto va rimosso in locale per poter cambiare account.
+      clearLocalSession()
+      notify(null)
     },
     async listPasskeys() {
       requireWebAuthn()

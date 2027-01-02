@@ -33,6 +33,7 @@ const password = ref('')
 const otp = ref('')
 const localError = ref('')
 const passkeySupported = ref(false)
+const restoreConfirmed = ref(false)
 
 onMounted(() => {
   passkeySupported.value =
@@ -42,9 +43,34 @@ onMounted(() => {
 watch(
   () => store.pendingTotp,
   pending => {
-    if (!pending) otp.value = ''
+    if (!pending) {
+      otp.value = ''
+      restoreConfirmed.value = false
+    }
   },
 )
+
+const showRestoreConfirm = computed(
+  () => store.pendingTotp && store.pendingOrigin === 'restore' && !restoreConfirmed.value,
+)
+
+function continueRestore(): void {
+  localError.value = ''
+  restoreConfirmed.value = true
+}
+
+async function changeAccount(): Promise<void> {
+  localError.value = ''
+  try {
+    await store.cancelTotp()
+  } finally {
+    restoreConfirmed.value = false
+    otp.value = ''
+    password.value = ''
+    email.value = ''
+    store.clearError()
+  }
+}
 
 const displayError = computed(() => {
   if (localError.value) return localError.value
@@ -101,16 +127,27 @@ async function onPasskey(): Promise<void> {
   }
 }
 
-function onBack(): void {
+async function onBack(): Promise<void> {
   localError.value = ''
-  store.cancelTotp?.()
-  store.clearError()
+  try {
+    await store.cancelTotp?.()
+  } finally {
+    restoreConfirmed.value = false
+    otp.value = ''
+    store.clearError()
+  }
 }
 </script>
 
 <template>
   <q-card flat bordered class="prinapo-auth-card q-pa-lg">
-    <div v-if="!store.pendingTotp">
+    <div v-if="showRestoreConfirm">
+      <h1 class="prinapo-auth-card__title text-h5 text-weight-bold">{{ t('login.resumeTitle') }}</h1>
+      <p class="prinapo-auth-card__subtitle text-body2 text-grey-7 q-mt-xs q-mb-lg">
+        {{ t('login.resumeHint', { email: store.pendingIdentity || '—' }) }}
+      </p>
+    </div>
+    <div v-else-if="!store.pendingTotp">
       <h1 class="prinapo-auth-card__title text-h5 text-weight-bold">
         {{ title || t('login.title') }}
       </h1>
@@ -121,7 +158,7 @@ function onBack(): void {
     <div v-else>
       <h1 class="prinapo-auth-card__title text-h5 text-weight-bold">{{ t('login.totpTitle') }}</h1>
       <p class="prinapo-auth-card__subtitle text-body2 text-grey-7 q-mt-xs q-mb-lg">
-        {{ t('login.totpHint') }}
+        {{ store.pendingIdentity ? t('login.totpFor', { email: store.pendingIdentity }) : t('login.totpHint') }}
       </p>
     </div>
 
@@ -203,6 +240,27 @@ function onBack(): void {
         />
       </div>
     </q-form>
+
+    <div v-else-if="showRestoreConfirm" class="q-gutter-y-md" data-testid="login-resume">
+      <q-btn
+        color="primary"
+        class="full-width"
+        no-caps
+        unelevated
+        :label="t('login.resumeConfirm')"
+        data-testid="login-resume-confirm"
+        @click="continueRestore"
+      />
+      <q-btn
+        flat
+        class="full-width"
+        no-caps
+        color="primary"
+        :label="t('login.changeAccount')"
+        data-testid="login-change-account"
+        @click="changeAccount"
+      />
+    </div>
 
     <q-form v-else class="q-gutter-y-md" @submit.prevent="onSubmit">
       <q-input

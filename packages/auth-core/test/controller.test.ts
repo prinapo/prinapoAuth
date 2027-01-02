@@ -195,6 +195,113 @@ describe('createAuthController', () => {
     })
   })
 
+  it('restore con TOTP: pendingOrigin restore + identity; cancel azzera e chiude', async () => {
+    const cancelPendingAuth = vi.fn(async () => undefined)
+    const adapter = fakeAdapter({
+      restore: vi.fn(async () => ({
+        status: 'totp_required' as const,
+        identity: 'a@example.org',
+      })),
+      cancelPendingAuth,
+    })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    expect(controller.getState()).toMatchObject({
+      status: 'anonymous',
+      phase: 'awaiting_totp_restore',
+      pendingTotp: true,
+      pendingOrigin: 'restore',
+      pendingIdentity: 'a@example.org',
+      initialized: true,
+    })
+    await controller.cancelTotp()
+    expect(cancelPendingAuth).toHaveBeenCalledTimes(1)
+    expect(controller.getState()).toMatchObject({
+      status: 'anonymous',
+      phase: 'anonymous',
+      pendingTotp: false,
+      pendingOrigin: null,
+      pendingIdentity: null,
+    })
+  })
+
+  it('login con TOTP: pendingOrigin login e identity; la sessione del provider non bypassa il TOTP', async () => {
+    let emit: ((value: AuthSession | null) => void) | null = null
+    const submitTotp = vi.fn(async () => ({ status: 'authenticated' as const, session }))
+    const adapter = fakeAdapter({
+      loginWithPassword: vi.fn(async () => ({ status: 'totp_required' as const })),
+      submitTotp,
+      onAuthStateChange: vi.fn(listener => {
+        emit = listener
+        return () => undefined
+      }),
+    })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    await controller.loginWithPassword('a@example.org', 'pw')
+    expect(controller.getState()).toMatchObject({
+      phase: 'awaiting_totp_login',
+      pendingTotp: true,
+      pendingOrigin: 'login',
+      pendingIdentity: 'a@example.org',
+    })
+    // Evento provider (es. refresh token aal1) durante il pending: ignorato.
+    ;(emit as unknown as (value: AuthSession | null) => void)(session)
+    expect(controller.getState()).toMatchObject({
+      status: 'anonymous',
+      phase: 'awaiting_totp_login',
+      pendingTotp: true,
+    })
+    // Un secondo login è rifiutato finché non si annulla/cambia account.
+    await expect(controller.loginWithPassword('b@example.org', 'pw')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    })
+    await controller.submitTotp('123456')
+    expect(controller.getState()).toMatchObject({
+      status: 'authenticated',
+      phase: 'authenticated',
+      pendingTotp: false,
+      pendingOrigin: null,
+      pendingIdentity: null,
+    })
+  })
+
+  it('restore sessione completa: login automatico silenzioso in authenticated', async () => {
+    const adapter = fakeAdapter({
+      restore: vi.fn(async () => ({ status: 'authenticated' as const, session })),
+    })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    expect(controller.getState()).toMatchObject({
+      status: 'authenticated',
+      phase: 'authenticated',
+      user: { email: 'a@example.org' },
+    })
+    expect(controller.getState().pendingTotp).toBe(false)
+  })
+
+  it('registrazione in verifica conserva identity; cancelPendingAuth la annulla', async () => {
+    const adapter = fakeAdapter({
+      register: vi.fn(async () => ({ status: 'verification_required' as const })),
+      cancelPendingAuth: vi.fn(async () => undefined),
+      capabilities: () => ({ ...capabilities, registration: true }),
+    })
+    const controller = createAuthController(adapter, { autoInit: false })
+    await controller.init()
+    await controller.register({ email: 'nuova@example.org', password: 'pw' })
+    expect(controller.getState()).toMatchObject({
+      phase: 'pending_verification',
+      pendingVerification: true,
+      pendingIdentity: 'nuova@example.org',
+    })
+    await controller.cancelTotp()
+    expect(controller.getState()).toMatchObject({
+      phase: 'anonymous',
+      pendingVerification: false,
+      pendingIdentity: null,
+    })
+  })
+
   it('propaga gli eventi del provider tramite onAuthStateChange', async () => {
     let emit: ((value: AuthSession | null) => void) | null = null
     const adapter = fakeAdapter({

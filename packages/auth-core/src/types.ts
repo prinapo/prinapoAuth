@@ -28,7 +28,9 @@ export interface AuthSession {
 }
 
 export type AuthLoginResult =
-  { status: 'authenticated'; session: AuthSession } | { status: 'totp_required' } | { status: 'verification_required' }
+  | { status: 'authenticated'; session: AuthSession }
+  | { status: 'totp_required'; identity?: string | null }
+  | { status: 'verification_required'; identity?: string | null }
 
 export interface PasskeyInfo {
   id: string
@@ -79,13 +81,23 @@ export interface AuthAdapter {
   destroy?(): void
 }
 
+import type { AuthPhase } from './machine'
+
+export type PendingTotpOrigin = 'login' | 'restore'
+
 export interface AuthControllerState {
   status: 'loading' | 'anonymous' | 'authenticated'
+  /** Fase della macchina a stati (vedi @prinapo/auth-core/machine). */
+  phase: AuthPhase
   user: AuthUser | null
   session: AuthSession | null
   capabilities: AuthCapabilities
   initialized: boolean
   pendingTotp: boolean
+  /** Email/identità dell'accesso con secondo fattore in sospeso (se nota). */
+  pendingIdentity: string | null
+  /** Origine del pending TOTP: login appena tentato o sessione ripristinata. */
+  pendingOrigin: PendingTotpOrigin | null
   pendingVerification: boolean
   loading: boolean
   error: import('./errors').AuthError | null

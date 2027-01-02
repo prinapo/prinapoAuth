@@ -5,7 +5,7 @@ Autenticazione condivisa per app **Quasar + Vue 3**: una sola interfaccia (login
 Obiettivo: correggere una volta sola i problemi di sicurezza e UX dell'autenticazione, pubblicare i pacchetti su npm e propagare le correzioni alle app tramite versione della dipendenza, senza riscrivere le pagine in ogni progetto.
 
 > **Stato (dicembre 2026)** — pubblicati su npmjs:
-> `@prinapo/auth-core` **0.2.1**, `@prinapo/auth-quasar` **0.2.1**, `@prinapo/auth-adapter-supabase` **0.2.2**, `@prinapo/auth-adapter-directus` **0.2.0**, `@prinapo/auth-capacitor` **0.1.0**, `@prinapo/directus-webauthn` **0.1.0**.
+> `@prinapo/auth-core` **0.3.0**, `@prinapo/auth-quasar` **0.3.0**, `@prinapo/auth-adapter-supabase` **0.3.0**, `@prinapo/auth-adapter-directus` **0.2.1**, `@prinapo/auth-capacitor` **0.1.0**, `@prinapo/directus-webauthn` **0.1.0**.
 > `maigret` è la prima app integrata; le altre sono da migrare (vedi [ROADMAP.md](./ROADMAP.md)).
 
 ## Pacchetti
@@ -109,10 +109,14 @@ const router = useRouter()
 let done = false
 
 watch(
-  () => [auth.isAuthenticated, auth.pendingTotp] as const,
-  ([authenticated, pending]) => {
+  () => [auth.isAuthenticated, auth.pendingTotp, auth.pendingOrigin] as const,
+  ([authenticated, pending, origin]) => {
     if (done) return
-    if (pending && !authenticated) {
+    // Sessione aal1 + TOTP ritrovata al boot: NON navigare a /mfa, la
+    // PrinapoLoginCard mostra la conferma "Accesso in sospeso" con
+    // Continua / Cambia account. Il redirect automatico vale solo per un
+    // login appena tentato (origine 'login').
+    if (pending && !authenticated && origin === 'login') {
       done = true
       router.replace({ name: 'mfa', query: { redirect: resolveSafeRedirect(route.query.redirect) } })
     } else if (authenticated) {
@@ -129,6 +133,17 @@ watch(
 ```
 
 Per una pagina `/mfa` dedicata (come in `maigret`) il route guard deve consentire l'accesso quando `authStore.pendingTotp` è vero, perché durante il login TOTP lo stato è ancora `anonymous`.
+
+### Albero dei flussi di login
+
+La macchina a stati (`@xstate/fsm`) e la matrice completa di stati/eventi sono
+descritte in [`docs/auth-flows.md`](./docs/auth-flows.md). In sintesi:
+
+- **sessione completa al boot** → login automatico silenzioso; da `/login` si vede l'account corrente con “Esci e cambia account”;
+- **sessione `aal1` + TOTP al boot** → `pendingTotp` con `pendingOrigin: 'restore'` e `pendingIdentity`: la card chiede conferma (“Continua con il codice” / “Cambia account”), niente redirect automatico a `/mfa`;
+- **TOTP appena tentato** → `pendingOrigin: 'login'`, passo OTP immediato con possibilità di tornare indietro;
+- **Cambia account / Torna indietro** → `cancelTotp()` annulla il pending e chiude la sessione parziale locale (nuovo `cancelPendingAuth()` asincrono degli adapter);
+- **eventi provider durante TOTP** → ignorati: solo `submitTotp` autentica.
 
 ### Altre pagine
 

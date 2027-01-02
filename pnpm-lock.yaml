@@ -307,7 +307,11 @@ importers:
         specifier: ^3.5.48
         version: 3.5.48(typescript@5.9.3)
 
-  packages/auth-core: {}
+  packages/auth-core:
+    dependencies:
+      '@xstate/fsm':
+        specifier: ^2.1.0
+        version: 2.1.0
 
   packages/auth-quasar:
     dependencies:
@@ -1264,6 +1268,9 @@ packages:
     peerDependenciesMeta:
       '@vue/server-renderer':
         optional: true
+
+  '@xstate/fsm@2.1.0':
+    resolution: {integrity: sha512-oJlc0iD0qZvAM7If/KlyJyqUt7wVI8ocpsnlWzAPl97evguPbd+oJbRM9R4A1vYJffYH96+Bx44nLDE6qS8jQg==}
 
   '@zxcvbn-ts/core@4.3.0':
     resolution: {integrity: sha512-Y5Nes+T9TweCdA/X1zji6KZiepThNP52kNXAo9omdyI5fltlDqIBgFeIwEepehzVUiGdYvL+YsbCYyyS3yn2nw==}
@@ -3167,6 +3174,8 @@ snapshots:
       vue-component-type-helpers: 3.4.5
     optionalDependencies:
       '@vue/server-renderer': 3.5.48
+
+  '@xstate/fsm@2.1.0': {}
 
   '@zxcvbn-ts/core@4.3.0':
     dependencies:

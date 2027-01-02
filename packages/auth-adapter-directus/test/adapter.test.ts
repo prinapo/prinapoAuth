@@ -119,7 +119,7 @@ describe('Directus adapter', () => {
       }),
     })
     const first = await adapter.loginWithPassword({ email: 'mario@example.org', password: 'segreta' })
-    expect(first).toEqual({ status: 'totp_required' })
+    expect(first).toMatchObject({ status: 'totp_required', identity: 'mario@example.org' })
     const second = await adapter.submitTotp({ code: '123456' })
     expect(second.status).toBe('authenticated')
     expect(calls[1]?.body).toMatchObject({
@@ -141,7 +141,7 @@ describe('Directus adapter', () => {
       ),
     })
     const first = await adapter.loginWithPassword({ email: 'mario@example.org', password: 'segreta' })
-    expect(first).toEqual({ status: 'totp_required' })
+    expect(first).toMatchObject({ status: 'totp_required', identity: 'mario@example.org' })
     adapter.cancelPendingAuth?.()
     await expect(adapter.submitTotp({ code: '123456' })).rejects.toMatchObject({ code: 'TOTP_INVALID' })
   })
